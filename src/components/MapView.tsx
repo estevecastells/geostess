@@ -59,8 +59,8 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
   const pathGen = useMemo(() => geoPath(projection), [projection]);
 
-  const handleClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (showingResult || isDragging) return;
+  const handleDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (showingResult) return;
     const svg = e.currentTarget;
     const pt = svg.createSVGPoint();
     pt.x = e.clientX;
@@ -122,6 +122,13 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
   return (
     <div ref={containerRef} className="w-full h-full relative">
+      {/* Instructions */}
+      {!showingResult && (
+        <div className="absolute top-4 left-4 z-20 bg-card/95 backdrop-blur px-4 py-2 rounded-lg shadow-lg border">
+          <p className="text-sm font-medium">Double-click to place your guess</p>
+        </div>
+      )}
+
       {/* Zoom Controls */}
       <div className="absolute top-4 right-4 z-20 flex flex-col gap-2">
         <Button
@@ -157,7 +164,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
       <svg
         className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing"
         viewBox={`0 0 ${size.width} ${size.height}`}
-        onClick={handleClick}
+        onDoubleClick={handleDoubleClick}
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
