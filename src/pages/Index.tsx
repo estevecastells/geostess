@@ -4,23 +4,23 @@ import { GameBoard } from "@/components/GameBoard";
 
 const Index = () => {
   const [gameStarted, setGameStarted] = useState(false);
-  const [playerCount, setPlayerCount] = useState(0);
+  const [players, setPlayers] = useState<{ name: string }[]>([]);
 
-  const handleStartGame = (count: number) => {
-    setPlayerCount(count);
+  const handleStartGame = (playersList: { name: string }[]) => {
+    setPlayers(playersList);
     setGameStarted(true);
   };
 
   const handleRestart = () => {
     setGameStarted(false);
-    setPlayerCount(0);
+    setPlayers([]);
   };
 
   if (!gameStarted) {
     return <PlayerSetup onStartGame={handleStartGame} />;
   }
 
-  return <GameBoard playerCount={playerCount} onRestart={handleRestart} />;
+  return <GameBoard players={players} onRestart={handleRestart} />;
 };
 
 export default Index;

@@ -1,6 +1,7 @@
 interface Player {
   name: string;
   score: number;
+  lastDistance?: number;
 }
 
 interface ScoreBoardProps {
@@ -31,6 +32,14 @@ export const ScoreBoard = ({ players, currentPlayerIndex }: ScoreBoardProps) => 
               <span className="text-sm text-muted-foreground">·</span>
               <span className="text-lg font-bold text-primary">{player.score}</span>
               <span className="text-xs text-muted-foreground">pts</span>
+              {player.lastDistance !== undefined && (
+                <>
+                  <span className="text-sm text-muted-foreground">·</span>
+                  <span className="text-sm text-muted-foreground">
+                    {player.lastDistance.toFixed(0)}km
+                  </span>
+                </>
+              )}
             </div>
           </div>
         ))}

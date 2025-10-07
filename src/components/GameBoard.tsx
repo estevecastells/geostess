@@ -9,10 +9,11 @@ import { toast } from "sonner";
 interface Player {
   name: string;
   score: number;
+  lastDistance?: number;
 }
 
 interface GameBoardProps {
-  playerCount: number;
+  players: { name: string }[];
   onRestart: () => void;
 }
 
@@ -24,8 +25,8 @@ interface GuessResult {
   points: number;
 }
 
-export const GameBoard = ({ playerCount, onRestart }: GameBoardProps) => {
-  const [players, setPlayers] = useState<Player[]>([]);
+export const GameBoard = ({ players: initialPlayers, onRestart }: GameBoardProps) => {
+  const [players, setPlayers] = useState<Player[]>(initialPlayers.map(p => ({ ...p, score: 0 })));
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
   const [currentCountry, setCurrentCountry] = useState<Country | null>(null);
   const [usedCountries, setUsedCountries] = useState<Set<string>>(new Set());
@@ -34,17 +35,8 @@ export const GameBoard = ({ playerCount, onRestart }: GameBoardProps) => {
   const [gameOver, setGameOver] = useState(false);
 
   useEffect(() => {
-    // Initialize players
-    const initialPlayers: Player[] = [];
-    for (let i = 1; i <= playerCount; i++) {
-      initialPlayers.push({
-        name: `Player ${i}`,
-        score: 0,
-      });
-    }
-    setPlayers(initialPlayers);
     selectNewCountry();
-  }, [playerCount]);
+  }, []);
 
   const selectNewCountry = () => {
     const availableCountries = countries.filter(
@@ -108,9 +100,10 @@ export const GameBoard = ({ playerCount, onRestart }: GameBoardProps) => {
     setLastGuess(result);
     setIsShowingResult(true);
 
-    // Update player score
+    // Update player score and distance
     const updatedPlayers = [...players];
     updatedPlayers[currentPlayerIndex].score += points;
+    updatedPlayers[currentPlayerIndex].lastDistance = distance;
     setPlayers(updatedPlayers);
 
     // Show result toast
@@ -129,7 +122,7 @@ export const GameBoard = ({ playerCount, onRestart }: GameBoardProps) => {
     }
 
     // Move to next player
-    setCurrentPlayerIndex((prev) => (prev + 1) % playerCount);
+    setCurrentPlayerIndex((prev) => (prev + 1) % players.length);
     
     // Select new country
     selectNewCountry();
@@ -195,7 +188,7 @@ export const GameBoard = ({ playerCount, onRestart }: GameBoardProps) => {
         <div className="flex items-center gap-4">
           <TurnIndicator
             currentPlayer={players[currentPlayerIndex]}
-            totalPlayers={playerCount}
+            totalPlayers={players.length}
           />
           <Button variant="outline" size="sm" onClick={onRestart}>
             Restart
