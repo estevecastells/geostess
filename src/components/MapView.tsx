@@ -1,4 +1,8 @@
-import { useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { geoEquirectangular, geoPath, type GeoProjection } from "d3-geo";
+import { feature } from "topojson-client";
+import world110m from "@/assets/countries-110m.json";
+import { MapPin, Target } from "lucide-react";
 
 interface MapViewProps {
   onMapClick: (lat: number, lng: number) => void;
@@ -11,168 +15,153 @@ interface MapViewProps {
   showingResult: boolean;
 }
 
-// Extracted from the provided SVG (src/assets/world.svg)
-// mapsvg:geoViewBox="-169.110266 83.600842 190.486279 -58.508473"
-const MAP_BOUNDS = {
-  minLng: -169.110266,
-  maxLat: 83.600842,
-  maxLng: 190.486279,
-  minLat: -58.508473,
-};
+// Types for the imported topojson
+type Topology = Parameters<typeof feature>[0];
 
-// Intrinsic size of the provided SVG (width/height attributes in the file)
-const VIEWBOX_WIDTH = 1009.6727;
-const VIEWBOX_HEIGHT = 665.96301;
+export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showingResult }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [size, setSize] = useState({ width: 800, height: 450 });
 
-// Convert lat/lng to coordinates within the SVG viewBox
-function latLngToSvg(lat: number, lng: number) {
-  // Normalize longitude to be within [-180, 180]
-  let Lng = lng;
-  while (Lng > 180) Lng -= 360;
-  while (Lng < -180) Lng += 360;
+  // Observe container size for responsive projection
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const cr = entry.contentRect;
+        setSize({ width: Math.max(320, cr.width), height: Math.max(240, cr.height) });
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
-  // If longitude outside bounds, wrap into the extended bounds range
-  if (Lng < MAP_BOUNDS.minLng) {
-    Lng += 360;
-  }
-  if (Lng > MAP_BOUNDS.maxLng) {
-    Lng -= 360;
-  }
+  // Prepare GeoJSON features from topojson
+  const countries = useMemo(() => {
+    const topo = world110m as unknown as Topology;
+    const geo = feature(topo, (topo.objects as any).countries);
+    return geo;
+  }, []);
 
-  const xNorm = (Lng - MAP_BOUNDS.minLng) / (MAP_BOUNDS.maxLng - MAP_BOUNDS.minLng);
-  const yNorm = (MAP_BOUNDS.maxLat - lat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat);
+  // Projection fitted to the container size
+  const projection = useMemo<GeoProjection>(() => {
+    const proj = geoEquirectangular()
+      .fitSize([size.width, size.height], { type: "Sphere" } as any);
+    return proj;
+  }, [size.width, size.height]);
 
-  return {
-    x: xNorm * VIEWBOX_WIDTH,
-    y: yNorm * VIEWBOX_HEIGHT,
-  };
-}
+  const pathGen = useMemo(() => geoPath(projection), [projection]);
 
-export const MapView = ({ onMapClick, lastGuess, showingResult }: MapViewProps) => {
-  const svgRef = useRef<SVGSVGElement | null>(null);
-
-  const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+  const handleClick = (e: React.MouseEvent<SVGSVGElement>) => {
     if (showingResult) return;
-    const svg = svgRef.current;
-    if (!svg) return;
-
-    // Convert screen coordinates to SVG viewBox coordinates using the current transform matrix
-    const pt = (svg as any).createSVGPoint();
+    const svg = e.currentTarget;
+    const pt = svg.createSVGPoint();
     pt.x = e.clientX;
     pt.y = e.clientY;
-    const ctm = (svg as any).getScreenCTM();
+    const ctm = svg.getScreenCTM();
     if (!ctm) return;
-    const inv = (ctm as DOMMatrix).inverse();
-    const loc = pt.matrixTransform(inv as any);
+    const inv = ctm.inverse();
+    const loc = pt.matrixTransform(inv);
 
-    // Convert SVG coords to lat/lng
-    const xNorm = Math.min(1, Math.max(0, loc.x / VIEWBOX_WIDTH));
-    const yNorm = Math.min(1, Math.max(0, loc.y / VIEWBOX_HEIGHT));
+    const invCoords = projection.invert([loc.x, loc.y]);
+    if (!invCoords) return; // Clicked outside projection area
+    const [lng, lat] = invCoords; // d3 returns [lng, lat]
 
-    let lng = MAP_BOUNDS.minLng + xNorm * (MAP_BOUNDS.maxLng - MAP_BOUNDS.minLng);
-    const lat = MAP_BOUNDS.maxLat - yNorm * (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat);
+    // Normalize longitude to [-180,180]
+    let normLng = lng;
+    while (normLng > 180) normLng -= 360;
+    while (normLng < -180) normLng += 360;
 
-    // Normalize longitude to [-180, 180]
-    while (lng > 180) lng -= 360;
-    while (lng < -180) lng += 360;
-
-    onMapClick(lat, lng);
+    onMapClick(lat, normLng);
   };
 
-  const guessPoint = lastGuess
-    ? latLngToSvg(lastGuess.guessLat, lastGuess.guessLng)
-    : null;
-  const targetPoint = lastGuess
-    ? latLngToSvg(lastGuess.country.lat, lastGuess.country.lng)
-    : null;
+  const project = (lat: number, lng: number) => projection([lng, lat]);
+
+  const guessXY = lastGuess ? project(lastGuess.guessLat, lastGuess.guessLng) : null;
+  const targetXY = lastGuess ? project(lastGuess.country.lat, lastGuess.country.lng) : null;
 
   return (
-    <div className="w-full h-full relative overflow-hidden bg-map-water">
-      {/* Base image fills container with same aspect behavior as overlay SVG */}
-      <img
-        src={new URL("../assets/world.svg", import.meta.url).toString()}
-        alt="World Map"
-        className="absolute inset-0 w-full h-full object-contain select-none pointer-events-none"
-        draggable={false}
-      />
-
-      {/* Overlay SVG with the SAME viewBox and preserveAspectRatio to match the image exactly */}
+    <div ref={containerRef} className="w-full h-full relative">
       <svg
-        ref={svgRef}
-        viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
-        preserveAspectRatio="xMidYMid meet"
         className="absolute inset-0 w-full h-full"
-        onClick={handleSvgClick}
+        viewBox={`0 0 ${size.width} ${size.height}`}
+        onClick={handleClick}
+        preserveAspectRatio="xMidYMid meet"
       >
-        {/* Invisible rect to ensure the whole surface is clickable */}
-        <rect x="0" y="0" width={VIEWBOX_WIDTH} height={VIEWBOX_HEIGHT} fill="transparent" />
+        {/* Ocean */}
+        <rect width={size.width} height={size.height} fill="hsl(var(--map-water))" />
 
-        {lastGuess && showingResult && guessPoint && targetPoint && (
+        {/* Countries */}
+        <g fill="hsl(var(--map-land))" stroke="hsl(var(--ring))" strokeWidth={0.5}>
+          {(countries as any).features?.map((f: any, i: number) => (
+            <path key={i} d={pathGen(f) || undefined} />
+          ))}
+        </g>
+
+        {/* Equator and Prime Meridian for reference */}
+        <g stroke="hsl(var(--ring))" opacity={0.25}>
+          {/* Equator */}
+          <line
+            x1={projection([ -180, 0 ])![0]}
+            y1={projection([ -180, 0 ])![1]}
+            x2={projection([ 180, 0 ])![0]}
+            y2={projection([ 180, 0 ])![1]}
+            strokeWidth={0.8}
+          />
+          {/* Prime Meridian */}
+          <line
+            x1={projection([ 0, -85 ])![0]}
+            y1={projection([ 0, -85 ])![1]}
+            x2={projection([ 0, 85 ])![0]}
+            y2={projection([ 0, 85 ])![1]}
+            strokeWidth={0.8}
+          />
+        </g>
+
+        {lastGuess && showingResult && guessXY && targetXY && (
           <g>
-            {/* Line connecting guess to target */}
+            {/* Connection line */}
             <line
-              x1={guessPoint.x}
-              y1={guessPoint.y}
-              x2={targetPoint.x}
-              y2={targetPoint.y}
+              x1={guessXY[0]}
+              y1={guessXY[1]}
+              x2={targetXY[0]}
+              y2={targetXY[1]}
               stroke="hsl(var(--accent))"
-              strokeWidth={4}
+              strokeWidth={3}
               strokeDasharray="10,6"
-              opacity={0.9}
             />
 
             {/* Target rings */}
-            {[20, 36, 52].map((r, i) => (
+            {[16, 28, 40].map((r, i) => (
               <circle
                 key={r}
-                cx={targetPoint.x}
-                cy={targetPoint.y}
+                cx={targetXY[0]}
+                cy={targetXY[1]}
                 r={r}
                 fill="none"
                 stroke="hsl(var(--success))"
                 strokeWidth={3}
-                opacity={0.4 - i * 0.1}
+                opacity={0.5 - i * 0.15}
               />
             ))}
-            <circle cx={targetPoint.x} cy={targetPoint.y} r={6} fill="hsl(var(--success))" />
+            <circle cx={targetXY[0]} cy={targetXY[1]} r={6} fill="hsl(var(--success))" />
 
-            {/* Guess pin */}
-            <circle cx={guessPoint.x} cy={guessPoint.y} r={10} fill="hsl(var(--accent))" />
-            <circle cx={guessPoint.x} cy={guessPoint.y} r={4} fill="hsl(var(--accent-foreground))" />
+            {/* Guess marker */}
+            <circle cx={guessXY[0]} cy={guessXY[1]} r={10} fill="hsl(var(--accent))" />
+            <circle cx={guessXY[0]} cy={guessXY[1]} r={4} fill="hsl(var(--accent-foreground))" />
 
-            {/* Distance label at midpoint */}
+            {/* Distance label */}
             <g>
-              <rect
-                x={(guessPoint.x + targetPoint.x) / 2 - 48}
-                y={(guessPoint.y + targetPoint.y) / 2 - 22}
-                width={96}
-                height={28}
-                rx={8}
-                ry={8}
-                fill="hsl(var(--card))"
-                stroke="hsl(var(--primary))"
-                strokeWidth={2}
-                opacity={0.95}
-              />
-              <text
-                x={(guessPoint.x + targetPoint.x) / 2}
-                y={(guessPoint.y + targetPoint.y) / 2 - 4}
-                textAnchor="middle"
-                fontSize="14"
-                fontWeight={700}
-                fill="hsl(var(--primary))"
+              <foreignObject
+                x={(guessXY[0] + targetXY[0]) / 2 - 60}
+                y={(guessXY[1] + targetXY[1]) / 2 - 20}
+                width={120}
+                height={40}
               >
-                {Math.round(lastGuess.distance)} km
-              </text>
-              <text
-                x={(guessPoint.x + targetPoint.x) / 2}
-                y={(guessPoint.y + targetPoint.y) / 2 + 12}
-                textAnchor="middle"
-                fontSize="10"
-                fill="hsl(var(--muted-foreground))"
-              >
-                distance
-              </text>
+                <div className="flex items-center justify-center px-2 py-1 rounded-lg border-2 border-primary bg-card/95 text-primary text-sm font-bold shadow-[var(--shadow-game)]">
+                  {Math.round(lastGuess.distance)} km
+                </div>
+              </foreignObject>
             </g>
           </g>
         )}
