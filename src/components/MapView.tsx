@@ -13,6 +13,15 @@ interface MapViewProps {
 }
 
 export const MapView = ({ onMapClick, lastGuess, showingResult }: MapViewProps) => {
+  // SVG geographic bounds from the mapsvg:geoViewBox="-169.110266 83.600842 190.486279 -58.508473"
+  // Format: minLng maxLat maxLng minLat
+  const MAP_BOUNDS = {
+    minLng: -169.110266,
+    maxLat: 83.600842, 
+    maxLng: 190.486279,
+    minLat: -58.508473
+  };
+
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (showingResult) return;
 
@@ -20,17 +29,43 @@ export const MapView = ({ onMapClick, lastGuess, showingResult }: MapViewProps) 
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
-    // Convert pixel coordinates to lat/lng (equirectangular projection)
-    const lng = ((x / rect.width) * 360) - 180;
-    const lat = 90 - ((y / rect.height) * 180);
+    // Convert pixel coordinates to lat/lng using the SVG's actual geographic bounds
+    const lng = MAP_BOUNDS.minLng + ((x / rect.width) * (MAP_BOUNDS.maxLng - MAP_BOUNDS.minLng));
+    const lat = MAP_BOUNDS.maxLat - ((y / rect.height) * (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat));
 
-    onMapClick(lat, lng);
+    // Clamp to valid lat/lng ranges and handle longitude wrap-around
+    const clampedLat = Math.max(-90, Math.min(90, lat));
+    let clampedLng = lng;
+    
+    // Handle longitude wrap-around (normalize to -180 to 180)
+    while (clampedLng > 180) clampedLng -= 360;
+    while (clampedLng < -180) clampedLng += 360;
+
+    onMapClick(clampedLat, clampedLng);
   };
 
   const latLngToPercent = (lat: number, lng: number) => {
-    const x = ((lng + 180) / 360) * 100;
-    const y = ((90 - lat) / 180) * 100;
-    return { x, y };
+    // Handle longitude wrap-around for display
+    let displayLng = lng;
+    while (displayLng > 180) displayLng -= 360;
+    while (displayLng < -180) displayLng += 360;
+    
+    // If longitude is still outside map bounds, try wrapping the other way
+    if (displayLng < MAP_BOUNDS.minLng) {
+      displayLng += 360;
+    }
+    if (displayLng > MAP_BOUNDS.maxLng) {
+      displayLng -= 360;
+    }
+    
+    const x = ((displayLng - MAP_BOUNDS.minLng) / (MAP_BOUNDS.maxLng - MAP_BOUNDS.minLng)) * 100;
+    const y = ((MAP_BOUNDS.maxLat - lat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)) * 100;
+    
+    // Clamp to 0-100% to ensure markers stay within the map
+    return { 
+      x: Math.max(0, Math.min(100, x)), 
+      y: Math.max(0, Math.min(100, y)) 
+    };
   };
 
   return (
