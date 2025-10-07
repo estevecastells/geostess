@@ -47,42 +47,73 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
     if (showingResult && lastGuess && !userInteracted) {
       const { guessLat, guessLng, location } = lastGuess;
       
-      // Calculate bounds
-      const minLat = Math.min(guessLat, location.lat);
-      const maxLat = Math.max(guessLat, location.lat);
-      const minLng = Math.min(guessLng, location.lng);
-      const maxLng = Math.max(guessLng, location.lng);
+      // Calculate the distance between the two points in kilometers
+      const R = 6371; // Earth's radius in km
+      const toRad = (deg: number) => (deg * Math.PI) / 180;
+      const dLat = toRad(location.lat - guessLat);
+      const dLng = toRad(location.lng - guessLng);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(guessLat)) *
+          Math.cos(toRad(location.lat)) *
+          Math.sin(dLng / 2) *
+          Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      const distanceKm = R * c;
       
-      // Calculate center
-      const centerLat = (minLat + maxLat) / 2;
-      const centerLng = (minLng + maxLng) / 2;
+      // Calculate center point
+      const centerLat = (guessLat + location.lat) / 2;
+      const centerLng = (guessLng + location.lng) / 2;
       
-      // Calculate required zoom level
-      const latDiff = maxLat - minLat;
-      const lngDiff = maxLng - minLng;
+      // Determine zoom level based on distance
+      // The goal is to show both points clearly with good framing
+      let targetZoom: number;
       
-      // Determine zoom based on the span (with less padding for closer zoom)
-      const paddingFactor = 1.3; // Reduced padding for much closer zoom
-      const latZoom = size.height / (latDiff * 111 * paddingFactor || 1); // 111 km per degree
-      const lngZoom = size.width / (lngDiff * 111 * Math.cos(centerLat * Math.PI / 180) * paddingFactor || 1);
-      
-      let targetZoom = Math.min(latZoom, lngZoom, 15); // Increased cap to 15x zoom
-      targetZoom = Math.max(targetZoom, 3); // Minimum 3x zoom for much better visibility
+      if (distanceKm < 50) {
+        // Very close - zoom in a lot
+        targetZoom = 10;
+      } else if (distanceKm < 200) {
+        // Close - high zoom
+        targetZoom = 7;
+      } else if (distanceKm < 500) {
+        // Medium distance
+        targetZoom = 5;
+      } else if (distanceKm < 1000) {
+        // Far
+        targetZoom = 3.5;
+      } else if (distanceKm < 2000) {
+        // Very far
+        targetZoom = 2.5;
+      } else {
+        // Extremely far
+        targetZoom = 1.5;
+      }
       
       // Calculate the pan needed to center on the midpoint
       const baseProjection = geoEquirectangular()
         .fitSize([size.width, size.height], { type: "Sphere" } as any);
       
+      const baseScale = baseProjection.scale();
+      const baseTranslate = baseProjection.translate();
+      
+      // Project the center point with the base projection
       const centerPoint = baseProjection([centerLng, centerLat]);
-      if (centerPoint) {
-        const panX = (size.width / 2) - centerPoint[0] * targetZoom;
-        const panY = (size.height / 2) - centerPoint[1] * targetZoom;
+      
+      if (centerPoint && baseScale && baseTranslate) {
+        // Calculate how much we need to pan to center this point
+        const scaledCenterX = centerPoint[0] * targetZoom;
+        const scaledCenterY = centerPoint[1] * targetZoom;
+        
+        const panX = (size.width / 2) - scaledCenterX + (baseTranslate[0] * (targetZoom - 1));
+        const panY = (size.height / 2) - scaledCenterY + (baseTranslate[1] * (targetZoom - 1));
         
         setZoom(targetZoom);
         setPan({ x: panX, y: panY });
       }
     } else if (!showingResult) {
-      // Reset user interaction flag for next round
+      // Reset zoom and pan for next round
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
       setUserInteracted(false);
     }
   }, [showingResult, lastGuess, userInteracted, size.width, size.height]);
