@@ -5,9 +5,11 @@ import { GameBoard } from "@/components/GameBoard";
 const Index = () => {
   const [gameStarted, setGameStarted] = useState(false);
   const [players, setPlayers] = useState<{ name: string }[]>([]);
+  const [totalTurns, setTotalTurns] = useState(10);
 
-  const handleStartGame = (playersList: { name: string }[]) => {
+  const handleStartGame = (playersList: { name: string }[], turns: number) => {
     setPlayers(playersList);
+    setTotalTurns(turns);
     setGameStarted(true);
   };
 
@@ -20,7 +22,7 @@ const Index = () => {
     return <PlayerSetup onStartGame={handleStartGame} />;
   }
 
-  return <GameBoard players={players} onRestart={handleRestart} />;
+  return <GameBoard players={players} totalTurns={totalTurns} onRestart={handleRestart} />;
 };
 
 export default Index;

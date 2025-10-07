@@ -211,15 +211,24 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
               x2={targetXY[0]}
               y2={targetXY[1]}
               stroke="hsl(var(--ring))"
-              strokeWidth={2}
-              strokeDasharray="8,4"
-              opacity={0.5}
+              strokeWidth={3}
+              strokeDasharray="10,6"
+              opacity={0.6}
             />
 
-            {/* Correct Location (Target) */}
+            {/* Correct Location (Target) - GREEN with glow */}
             <g>
+              {/* Outer glow */}
+              <circle
+                cx={targetXY[0]}
+                cy={targetXY[1]}
+                r={50}
+                fill="hsl(var(--success))"
+                opacity={0.15}
+                className="animate-pulse"
+              />
               {/* Target rings */}
-              {[18, 30, 42].map((r, i) => (
+              {[24, 36, 48].map((r, i) => (
                 <circle
                   key={r}
                   cx={targetXY[0]}
@@ -227,43 +236,66 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
                   r={r}
                   fill="none"
                   stroke="hsl(var(--success))"
-                  strokeWidth={2.5}
-                  opacity={0.6 - i * 0.15}
+                  strokeWidth={3}
+                  opacity={0.7 - i * 0.2}
+                  className={i === 0 ? "animate-pulse" : ""}
                 />
               ))}
-              <circle cx={targetXY[0]} cy={targetXY[1]} r={8} fill="hsl(var(--success))" opacity={0.9} />
-              <circle cx={targetXY[0]} cy={targetXY[1]} r={3} fill="white" />
+              {/* Main marker */}
+              <circle cx={targetXY[0]} cy={targetXY[1]} r={14} fill="hsl(var(--success))" opacity={1} stroke="white" strokeWidth={3} />
+              <circle cx={targetXY[0]} cy={targetXY[1]} r={5} fill="white" />
               
-              {/* "Correct Location" label */}
+              {/* "Correct Location" label with icon */}
               <foreignObject
-                x={targetXY[0] - 65}
-                y={targetXY[1] - 70}
-                width={130}
-                height={50}
+                x={targetXY[0] - 80}
+                y={targetXY[1] - 85}
+                width={160}
+                height={60}
               >
                 <div className="flex flex-col items-center gap-1">
-                  <div className="px-3 py-1.5 rounded-full bg-success text-success-foreground text-xs font-bold shadow-lg whitespace-nowrap">
+                  <div className="px-4 py-2 rounded-full bg-success text-success-foreground text-sm font-bold shadow-2xl whitespace-nowrap border-2 border-white">
                     ✓ Correct Location
                   </div>
                 </div>
               </foreignObject>
             </g>
 
-            {/* Your Guess marker */}
+            {/* Your Guess marker - RED with glow */}
             <g>
-              <circle cx={guessXY[0]} cy={guessXY[1]} r={12} fill="hsl(var(--destructive))" opacity={0.9} />
-              <circle cx={guessXY[0]} cy={guessXY[1]} r={5} fill="white" />
+              {/* Outer glow */}
+              <circle
+                cx={guessXY[0]}
+                cy={guessXY[1]}
+                r={45}
+                fill="hsl(var(--destructive))"
+                opacity={0.15}
+                className="animate-pulse"
+              />
+              {/* Pulsing ring */}
+              <circle
+                cx={guessXY[0]}
+                cy={guessXY[1]}
+                r={30}
+                fill="none"
+                stroke="hsl(var(--destructive))"
+                strokeWidth={3}
+                opacity={0.6}
+                className="animate-pulse"
+              />
+              {/* Main marker */}
+              <circle cx={guessXY[0]} cy={guessXY[1]} r={16} fill="hsl(var(--destructive))" opacity={1} stroke="white" strokeWidth={3} />
+              <circle cx={guessXY[0]} cy={guessXY[1]} r={6} fill="white" />
               
-              {/* "Your Guess" label */}
+              {/* "Your Guess" label with icon */}
               <foreignObject
-                x={guessXY[0] - 50}
-                y={guessXY[1] + 20}
-                width={100}
-                height={50}
+                x={guessXY[0] - 65}
+                y={guessXY[1] + 25}
+                width={130}
+                height={60}
               >
                 <div className="flex flex-col items-center gap-1">
-                  <div className="px-3 py-1.5 rounded-full bg-destructive text-destructive-foreground text-xs font-bold shadow-lg whitespace-nowrap">
-                    Your Guess
+                  <div className="px-4 py-2 rounded-full bg-destructive text-destructive-foreground text-sm font-bold shadow-2xl whitespace-nowrap border-2 border-white">
+                    ✗ Your Guess
                   </div>
                 </div>
               </foreignObject>
@@ -271,16 +303,16 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
             {/* Distance label in the middle */}
             <foreignObject
-              x={(guessXY[0] + targetXY[0]) / 2 - 70}
-              y={(guessXY[1] + targetXY[1]) / 2 - 25}
-              width={140}
-              height={50}
+              x={(guessXY[0] + targetXY[0]) / 2 - 75}
+              y={(guessXY[1] + targetXY[1]) / 2 - 30}
+              width={150}
+              height={60}
             >
               <div className="flex items-center justify-center">
-                <div className="px-4 py-2 rounded-lg border-2 border-primary bg-card text-foreground text-sm font-bold shadow-xl">
+                <div className="px-5 py-3 rounded-lg border-3 border-primary bg-card/95 backdrop-blur text-foreground text-sm font-bold shadow-2xl">
                   <div className="text-center">
-                    <div className="text-muted-foreground text-xs">Distance</div>
-                    <div className="text-primary text-lg">{Math.round(lastGuess.distance)} km</div>
+                    <div className="text-muted-foreground text-xs font-semibold">Distance</div>
+                    <div className="text-primary text-xl font-extrabold">{Math.round(lastGuess.distance)} km</div>
                   </div>
                 </div>
               </div>

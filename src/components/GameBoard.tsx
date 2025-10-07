@@ -14,6 +14,7 @@ interface Player {
 
 interface GameBoardProps {
   players: { name: string }[];
+  totalTurns: number;
   onRestart: () => void;
 }
 
@@ -25,7 +26,7 @@ interface GuessResult {
   points: number;
 }
 
-export const GameBoard = ({ players: initialPlayers, onRestart }: GameBoardProps) => {
+export const GameBoard = ({ players: initialPlayers, totalTurns, onRestart }: GameBoardProps) => {
   const [players, setPlayers] = useState<Player[]>(initialPlayers.map(p => ({ ...p, score: 0 })));
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
   const [currentCountry, setCurrentCountry] = useState<Country | null>(null);
@@ -33,12 +34,20 @@ export const GameBoard = ({ players: initialPlayers, onRestart }: GameBoardProps
   const [lastGuess, setLastGuess] = useState<GuessResult | null>(null);
   const [isShowingResult, setIsShowingResult] = useState(false);
   const [gameOver, setGameOver] = useState(false);
+  const [currentTurn, setCurrentTurn] = useState(1);
 
   useEffect(() => {
     selectNewCountry();
   }, []);
 
   const selectNewCountry = () => {
+    // Check if game should end (turn limit reached)
+    if (currentTurn > totalTurns) {
+      setGameOver(true);
+      toast.success("Game Over! All turns completed!");
+      return;
+    }
+
     const availableCountries = countries.filter(
       (c) => !usedCountries.has(c.name)
     );
@@ -149,6 +158,9 @@ export const GameBoard = ({ players: initialPlayers, onRestart }: GameBoardProps
     // Move to next player
     setCurrentPlayerIndex((prev) => (prev + 1) % players.length);
     
+    // Increment turn counter
+    setCurrentTurn((prev) => prev + 1);
+    
     // Select new country
     selectNewCountry();
   };
@@ -201,6 +213,10 @@ export const GameBoard = ({ players: initialPlayers, onRestart }: GameBoardProps
     <div className="h-screen flex flex-col bg-map-bg">
       <div className="flex items-center justify-between p-4 bg-card/95 backdrop-blur shadow-md">
         <div className="flex items-center gap-4">
+          <div className="px-4 py-2 bg-primary/10 rounded-lg border border-primary/30">
+            <div className="text-xs text-muted-foreground font-medium">Turn</div>
+            <div className="text-2xl font-bold text-primary">{currentTurn} / {totalTurns}</div>
+          </div>
           <h1 className="text-2xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
             GeoGuess
           </h1>
