@@ -126,43 +126,81 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
               y1={guessXY[1]}
               x2={targetXY[0]}
               y2={targetXY[1]}
-              stroke="hsl(var(--accent))"
-              strokeWidth={3}
-              strokeDasharray="10,6"
+              stroke="hsl(var(--ring))"
+              strokeWidth={2}
+              strokeDasharray="8,4"
+              opacity={0.5}
             />
 
-            {/* Target rings */}
-            {[16, 28, 40].map((r, i) => (
-              <circle
-                key={r}
-                cx={targetXY[0]}
-                cy={targetXY[1]}
-                r={r}
-                fill="none"
-                stroke="hsl(var(--success))"
-                strokeWidth={3}
-                opacity={0.5 - i * 0.15}
-              />
-            ))}
-            <circle cx={targetXY[0]} cy={targetXY[1]} r={6} fill="hsl(var(--success))" />
-
-            {/* Guess marker */}
-            <circle cx={guessXY[0]} cy={guessXY[1]} r={10} fill="hsl(var(--accent))" />
-            <circle cx={guessXY[0]} cy={guessXY[1]} r={4} fill="hsl(var(--accent-foreground))" />
-
-            {/* Distance label */}
+            {/* Correct Location (Target) */}
             <g>
+              {/* Target rings */}
+              {[18, 30, 42].map((r, i) => (
+                <circle
+                  key={r}
+                  cx={targetXY[0]}
+                  cy={targetXY[1]}
+                  r={r}
+                  fill="none"
+                  stroke="hsl(var(--success))"
+                  strokeWidth={2.5}
+                  opacity={0.6 - i * 0.15}
+                />
+              ))}
+              <circle cx={targetXY[0]} cy={targetXY[1]} r={8} fill="hsl(var(--success))" opacity={0.9} />
+              <circle cx={targetXY[0]} cy={targetXY[1]} r={3} fill="white" />
+              
+              {/* "Correct Location" label */}
               <foreignObject
-                x={(guessXY[0] + targetXY[0]) / 2 - 60}
-                y={(guessXY[1] + targetXY[1]) / 2 - 20}
-                width={120}
-                height={40}
+                x={targetXY[0] - 65}
+                y={targetXY[1] - 70}
+                width={130}
+                height={50}
               >
-                <div className="flex items-center justify-center px-2 py-1 rounded-lg border-2 border-primary bg-card/95 text-primary text-sm font-bold shadow-[var(--shadow-game)]">
-                  {Math.round(lastGuess.distance)} km
+                <div className="flex flex-col items-center gap-1">
+                  <div className="px-3 py-1.5 rounded-full bg-success text-success-foreground text-xs font-bold shadow-lg whitespace-nowrap">
+                    ✓ Correct Location
+                  </div>
                 </div>
               </foreignObject>
             </g>
+
+            {/* Your Guess marker */}
+            <g>
+              <circle cx={guessXY[0]} cy={guessXY[1]} r={12} fill="hsl(var(--destructive))" opacity={0.9} />
+              <circle cx={guessXY[0]} cy={guessXY[1]} r={5} fill="white" />
+              
+              {/* "Your Guess" label */}
+              <foreignObject
+                x={guessXY[0] - 50}
+                y={guessXY[1] + 20}
+                width={100}
+                height={50}
+              >
+                <div className="flex flex-col items-center gap-1">
+                  <div className="px-3 py-1.5 rounded-full bg-destructive text-destructive-foreground text-xs font-bold shadow-lg whitespace-nowrap">
+                    Your Guess
+                  </div>
+                </div>
+              </foreignObject>
+            </g>
+
+            {/* Distance label in the middle */}
+            <foreignObject
+              x={(guessXY[0] + targetXY[0]) / 2 - 70}
+              y={(guessXY[1] + targetXY[1]) / 2 - 25}
+              width={140}
+              height={50}
+            >
+              <div className="flex items-center justify-center">
+                <div className="px-4 py-2 rounded-lg border-2 border-primary bg-card text-foreground text-sm font-bold shadow-xl">
+                  <div className="text-center">
+                    <div className="text-muted-foreground text-xs">Distance</div>
+                    <div className="text-primary text-lg">{Math.round(lastGuess.distance)} km</div>
+                  </div>
+                </div>
+              </div>
+            </foreignObject>
           </g>
         )}
       </svg>
