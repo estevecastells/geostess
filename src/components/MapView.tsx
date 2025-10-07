@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { geoEquirectangular, geoPath, type GeoProjection } from "d3-geo";
 import { feature } from "topojson-client";
 import world110m from "@/assets/countries-110m.json";
-import { MapPin, Target } from "lucide-react";
+import { MapPin, Target, ZoomIn, ZoomOut } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface MapViewProps {
   onMapClick: (lat: number, lng: number) => void;
@@ -21,6 +22,10 @@ type Topology = Parameters<typeof feature>[0];
 export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showingResult }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 800, height: 450 });
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
   // Observe container size for responsive projection
   useEffect(() => {
@@ -43,17 +48,19 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
     return geo;
   }, []);
 
-  // Projection fitted to the container size
+  // Projection fitted to the container size with zoom
   const projection = useMemo<GeoProjection>(() => {
     const proj = geoEquirectangular()
-      .fitSize([size.width, size.height], { type: "Sphere" } as any);
+      .fitSize([size.width, size.height], { type: "Sphere" } as any)
+      .scale((geoEquirectangular().fitSize([size.width, size.height], { type: "Sphere" } as any).scale() || 1) * zoom)
+      .translate([(size.width / 2) + pan.x, (size.height / 2) + pan.y]);
     return proj;
-  }, [size.width, size.height]);
+  }, [size.width, size.height, zoom, pan]);
 
   const pathGen = useMemo(() => geoPath(projection), [projection]);
 
   const handleClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (showingResult) return;
+    if (showingResult || isDragging) return;
     const svg = e.currentTarget;
     const pt = svg.createSVGPoint();
     pt.x = e.clientX;
@@ -64,15 +71,48 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
     const loc = pt.matrixTransform(inv);
 
     const invCoords = projection.invert([loc.x, loc.y]);
-    if (!invCoords) return; // Clicked outside projection area
-    const [lng, lat] = invCoords; // d3 returns [lng, lat]
+    if (!invCoords) return;
+    const [lng, lat] = invCoords;
 
-    // Normalize longitude to [-180,180]
     let normLng = lng;
     while (normLng > 180) normLng -= 360;
     while (normLng < -180) normLng += 360;
 
     onMapClick(lat, normLng);
+  };
+
+  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    setZoom(prev => Math.max(1, Math.min(10, prev * delta)));
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (showingResult) return;
+    setIsDragging(true);
+    setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (!isDragging) return;
+    setPan({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y });
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
+  const handleZoomIn = () => {
+    setZoom(prev => Math.min(10, prev * 1.3));
+  };
+
+  const handleZoomOut = () => {
+    setZoom(prev => Math.max(1, prev / 1.3));
+  };
+
+  const handleReset = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
   };
 
   const project = (lat: number, lng: number) => projection([lng, lat]);
@@ -82,10 +122,47 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
   return (
     <div ref={containerRef} className="w-full h-full relative">
+      {/* Zoom Controls */}
+      <div className="absolute top-4 right-4 z-20 flex flex-col gap-2">
+        <Button
+          size="icon"
+          variant="secondary"
+          onClick={handleZoomIn}
+          className="shadow-lg"
+          disabled={zoom >= 10}
+        >
+          <ZoomIn className="h-4 w-4" />
+        </Button>
+        <Button
+          size="icon"
+          variant="secondary"
+          onClick={handleZoomOut}
+          className="shadow-lg"
+          disabled={zoom <= 1}
+        >
+          <ZoomOut className="h-4 w-4" />
+        </Button>
+        {zoom !== 1 && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={handleReset}
+            className="shadow-lg text-xs"
+          >
+            Reset
+          </Button>
+        )}
+      </div>
+
       <svg
-        className="absolute inset-0 w-full h-full"
+        className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing"
         viewBox={`0 0 ${size.width} ${size.height}`}
         onClick={handleClick}
+        onWheel={handleWheel}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
         preserveAspectRatio="xMidYMid meet"
       >
         {/* Ocean */}
