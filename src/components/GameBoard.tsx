@@ -57,25 +57,42 @@ export const GameBoard = ({ players: initialPlayers, onRestart }: GameBoardProps
   };
 
   const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number): number => {
-    const R = 6371; // Earth's radius in km
-    const dLat = ((lat2 - lat1) * Math.PI) / 180;
-    const dLng = ((lng2 - lng1) * Math.PI) / 180;
+    // Haversine formula for accurate great-circle distance
+    const R = 6371; // Earth's radius in kilometers
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    
     const a =
       Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos((lat1 * Math.PI) / 180) *
-        Math.cos((lat2 * Math.PI) / 180) *
+      Math.cos(toRad(lat1)) *
+        Math.cos(toRad(lat2)) *
         Math.sin(dLng / 2) *
         Math.sin(dLng / 2);
+    
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
+    const distance = R * c;
+    
+    return Math.round(distance);
   };
 
   const calculatePoints = (distance: number): number => {
-    // Max points for perfect guess (within 50km)
+    // Improved scoring system:
+    // Perfect guess (0-50km): 1000 points
+    // Very close (50-200km): 950-750 points
+    // Close (200-500km): 750-500 points
+    // Medium (500-1000km): 500-250 points
+    // Far (1000-2000km): 250-100 points
+    // Very far (2000+km): 100-0 points
+    
     if (distance < 50) return 1000;
-    // Decreasing points based on distance
-    const points = Math.max(0, Math.floor(1000 - distance));
-    return points;
+    if (distance < 200) return Math.round(1000 - (distance - 50) * (250 / 150));
+    if (distance < 500) return Math.round(750 - (distance - 200) * (250 / 300));
+    if (distance < 1000) return Math.round(500 - (distance - 500) * (250 / 500));
+    if (distance < 2000) return Math.round(250 - (distance - 1000) * (150 / 1000));
+    if (distance < 5000) return Math.round(100 - (distance - 2000) * (100 / 3000));
+    return 0;
   };
 
   const handleMapClick = (lat: number, lng: number) => {
@@ -106,11 +123,19 @@ export const GameBoard = ({ players: initialPlayers, onRestart }: GameBoardProps
     updatedPlayers[currentPlayerIndex].lastDistance = distance;
     setPlayers(updatedPlayers);
 
-    // Show result toast
+    // Show result toast with better feedback
+    let feedback = "";
+    if (distance < 50) feedback = "🎯 Perfect!";
+    else if (distance < 200) feedback = "🔥 Excellent!";
+    else if (distance < 500) feedback = "👍 Very good!";
+    else if (distance < 1000) feedback = "👌 Good!";
+    else if (distance < 2000) feedback = "😐 Not bad!";
+    else feedback = "😅 Keep trying!";
+    
     toast.success(
-      `${distance.toFixed(0)}km away! +${points} points`,
+      `${feedback} ${distance.toFixed(0)}km away - +${points} points`,
       {
-        duration: 3000,
+        duration: 4000,
       }
     );
   };
