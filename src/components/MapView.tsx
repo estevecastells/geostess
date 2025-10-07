@@ -26,6 +26,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [userInteracted, setUserInteracted] = useState(false);
 
   // Observe container size for responsive projection
   useEffect(() => {
@@ -40,6 +41,51 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // Auto-zoom when showing result (unless user has interacted)
+  useEffect(() => {
+    if (showingResult && lastGuess && !userInteracted) {
+      const { guessLat, guessLng, location } = lastGuess;
+      
+      // Calculate bounds
+      const minLat = Math.min(guessLat, location.lat);
+      const maxLat = Math.max(guessLat, location.lat);
+      const minLng = Math.min(guessLng, location.lng);
+      const maxLng = Math.max(guessLng, location.lng);
+      
+      // Calculate center
+      const centerLat = (minLat + maxLat) / 2;
+      const centerLng = (minLng + maxLng) / 2;
+      
+      // Calculate required zoom level
+      const latDiff = maxLat - minLat;
+      const lngDiff = maxLng - minLng;
+      
+      // Determine zoom based on the span (with padding)
+      const paddingFactor = 2.5; // More padding for better view
+      const latZoom = size.height / (latDiff * 111 * paddingFactor || 1); // 111 km per degree
+      const lngZoom = size.width / (lngDiff * 111 * Math.cos(centerLat * Math.PI / 180) * paddingFactor || 1);
+      
+      let targetZoom = Math.min(latZoom, lngZoom, 8); // Cap at 8x zoom
+      targetZoom = Math.max(targetZoom, 1.5); // Minimum 1.5x zoom for visibility
+      
+      // Calculate the pan needed to center on the midpoint
+      const baseProjection = geoEquirectangular()
+        .fitSize([size.width, size.height], { type: "Sphere" } as any);
+      
+      const centerPoint = baseProjection([centerLng, centerLat]);
+      if (centerPoint) {
+        const panX = (size.width / 2) - centerPoint[0] * targetZoom;
+        const panY = (size.height / 2) - centerPoint[1] * targetZoom;
+        
+        setZoom(targetZoom);
+        setPan({ x: panX, y: panY });
+      }
+    } else if (!showingResult) {
+      // Reset user interaction flag for next round
+      setUserInteracted(false);
+    }
+  }, [showingResult, lastGuess, userInteracted, size.width, size.height]);
 
   // Prepare GeoJSON features from topojson
   const countries = useMemo(() => {
@@ -83,12 +129,14 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
   const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
     e.preventDefault();
+    setUserInteracted(true);
     const delta = e.deltaY > 0 ? 0.9 : 1.1;
     setZoom(prev => Math.max(1, Math.min(10, prev * delta)));
   };
 
   const handleMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
     if (showingResult) return;
+    setUserInteracted(true);
     setIsDragging(true);
     setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
   };
@@ -103,14 +151,17 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
   };
 
   const handleZoomIn = () => {
+    setUserInteracted(true);
     setZoom(prev => Math.min(10, prev * 1.3));
   };
 
   const handleZoomOut = () => {
+    setUserInteracted(true);
     setZoom(prev => Math.max(1, prev / 1.3));
   };
 
   const handleReset = () => {
+    setUserInteracted(true);
     setZoom(1);
     setPan({ x: 0, y: 0 });
   };
