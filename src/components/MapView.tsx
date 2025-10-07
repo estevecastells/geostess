@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 interface MapViewProps {
   onMapClick: (lat: number, lng: number) => void;
   lastGuess?: {
-    country: { lat: number; lng: number };
+    location: { lat: number; lng: number };
     guessLat: number;
     guessLng: number;
     distance: number;
@@ -118,7 +118,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
   const project = (lat: number, lng: number) => projection([lng, lat]);
 
   const guessXY = lastGuess ? project(lastGuess.guessLat, lastGuess.guessLng) : null;
-  const targetXY = lastGuess ? project(lastGuess.country.lat, lastGuess.country.lng) : null;
+  const targetXY = lastGuess ? project(lastGuess.location.lat, lastGuess.location.lng) : null;
 
   return (
     <div ref={containerRef} className="w-full h-full relative">

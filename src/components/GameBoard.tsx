@@ -3,7 +3,7 @@ import { MapView } from "./MapView";
 import { ScoreBoard } from "./ScoreBoard";
 import { TurnIndicator } from "./TurnIndicator";
 import { Button } from "@/components/ui/button";
-import { countries, Country } from "@/data/countries";
+import { getLocations, GameMode, Location } from "@/data/locations";
 import { toast } from "sonner";
 
 interface Player {
@@ -15,32 +15,35 @@ interface Player {
 interface GameBoardProps {
   players: { name: string }[];
   totalTurns: number;
+  gameMode: GameMode;
+  radiusMultiplier: number;
   onRestart: () => void;
 }
 
 interface GuessResult {
-  country: Country;
+  location: Location;
   guessLat: number;
   guessLng: number;
   distance: number;
   points: number;
 }
 
-export const GameBoard = ({ players: initialPlayers, totalTurns, onRestart }: GameBoardProps) => {
+export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiusMultiplier, onRestart }: GameBoardProps) => {
   const [players, setPlayers] = useState<Player[]>(initialPlayers.map(p => ({ ...p, score: 0 })));
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
-  const [currentCountry, setCurrentCountry] = useState<Country | null>(null);
-  const [usedCountries, setUsedCountries] = useState<Set<string>>(new Set());
+  const [currentLocation, setCurrentLocation] = useState<Location | null>(null);
+  const [usedLocations, setUsedLocations] = useState<Set<string>>(new Set());
   const [lastGuess, setLastGuess] = useState<GuessResult | null>(null);
   const [isShowingResult, setIsShowingResult] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [currentTurn, setCurrentTurn] = useState(1);
+  const [locations] = useState<Location[]>(() => getLocations(gameMode));
 
   useEffect(() => {
-    selectNewCountry();
+    selectNewLocation();
   }, []);
 
-  const selectNewCountry = () => {
+  const selectNewLocation = () => {
     // Check if game should end (turn limit reached)
     if (currentTurn > totalTurns) {
       setGameOver(true);
@@ -48,19 +51,19 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, onRestart }: Ga
       return;
     }
 
-    const availableCountries = countries.filter(
-      (c) => !usedCountries.has(c.name)
+    const availableLocations = locations.filter(
+      (loc) => !usedLocations.has(loc.displayName)
     );
 
-    if (availableCountries.length === 0) {
+    if (availableLocations.length === 0) {
       setGameOver(true);
-      toast.success("Game Over! All countries guessed!");
+      toast.success(`Game Over! All ${gameMode} guessed!`);
       return;
     }
 
-    const randomIndex = Math.floor(Math.random() * availableCountries.length);
-    const selected = availableCountries[randomIndex];
-    setCurrentCountry(selected);
+    const randomIndex = Math.floor(Math.random() * availableLocations.length);
+    const selected = availableLocations[randomIndex];
+    setCurrentLocation(selected);
     setLastGuess(null);
     setIsShowingResult(false);
   };
@@ -87,6 +90,10 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, onRestart }: Ga
   };
 
   const calculatePoints = (distance: number): number => {
+    // Adjust distances based on radius multiplier (for cities mode)
+    // Lower multiplier = harder (requires closer guesses for same points)
+    const adjustedDistance = distance / radiusMultiplier;
+    
     // Improved scoring system:
     // Perfect guess (0-50km): 1000 points
     // Very close (50-200km): 950-750 points
@@ -95,28 +102,28 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, onRestart }: Ga
     // Far (1000-2000km): 250-100 points
     // Very far (2000+km): 100-0 points
     
-    if (distance < 50) return 1000;
-    if (distance < 200) return Math.round(1000 - (distance - 50) * (250 / 150));
-    if (distance < 500) return Math.round(750 - (distance - 200) * (250 / 300));
-    if (distance < 1000) return Math.round(500 - (distance - 500) * (250 / 500));
-    if (distance < 2000) return Math.round(250 - (distance - 1000) * (150 / 1000));
-    if (distance < 5000) return Math.round(100 - (distance - 2000) * (100 / 3000));
+    if (adjustedDistance < 50) return 1000;
+    if (adjustedDistance < 200) return Math.round(1000 - (adjustedDistance - 50) * (250 / 150));
+    if (adjustedDistance < 500) return Math.round(750 - (adjustedDistance - 200) * (250 / 300));
+    if (adjustedDistance < 1000) return Math.round(500 - (adjustedDistance - 500) * (250 / 500));
+    if (adjustedDistance < 2000) return Math.round(250 - (adjustedDistance - 1000) * (150 / 1000));
+    if (adjustedDistance < 5000) return Math.round(100 - (adjustedDistance - 2000) * (100 / 3000));
     return 0;
   };
 
   const handleMapClick = (lat: number, lng: number) => {
-    if (!currentCountry || isShowingResult) return;
+    if (!currentLocation || isShowingResult) return;
 
     const distance = calculateDistance(
       lat,
       lng,
-      currentCountry.lat,
-      currentCountry.lng
+      currentLocation.lat,
+      currentLocation.lng
     );
     const points = calculatePoints(distance);
 
     const result: GuessResult = {
-      country: currentCountry,
+      location: currentLocation,
       guessLat: lat,
       guessLng: lng,
       distance,
@@ -150,9 +157,9 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, onRestart }: Ga
   };
 
   const handleNextTurn = () => {
-    // Mark country as used
-    if (currentCountry) {
-      setUsedCountries((prev) => new Set([...prev, currentCountry.name]));
+    // Mark location as used
+    if (currentLocation) {
+      setUsedLocations((prev) => new Set([...prev, currentLocation.displayName]));
     }
 
     // Move to next player
@@ -161,8 +168,8 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, onRestart }: Ga
     // Increment turn counter
     setCurrentTurn((prev) => prev + 1);
     
-    // Select new country
-    selectNewCountry();
+    // Select new location
+    selectNewLocation();
   };
 
   if (gameOver) {
@@ -220,9 +227,9 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, onRestart }: Ga
           <h1 className="text-2xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
             GeoGuess
           </h1>
-          {currentCountry && (
+          {currentLocation && (
             <div className="text-lg">
-              Find: <span className="font-bold text-primary">{currentCountry.name}</span>
+              Find: <span className="font-bold text-primary">{currentLocation.displayName}</span>
             </div>
           )}
         </div>
