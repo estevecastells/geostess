@@ -61,13 +61,13 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
       const latDiff = maxLat - minLat;
       const lngDiff = maxLng - minLng;
       
-      // Determine zoom based on the span (with padding)
-      const paddingFactor = 2.5; // More padding for better view
+      // Determine zoom based on the span (with less padding for closer zoom)
+      const paddingFactor = 1.3; // Reduced padding for much closer zoom
       const latZoom = size.height / (latDiff * 111 * paddingFactor || 1); // 111 km per degree
       const lngZoom = size.width / (lngDiff * 111 * Math.cos(centerLat * Math.PI / 180) * paddingFactor || 1);
       
-      let targetZoom = Math.min(latZoom, lngZoom, 8); // Cap at 8x zoom
-      targetZoom = Math.max(targetZoom, 1.5); // Minimum 1.5x zoom for visibility
+      let targetZoom = Math.min(latZoom, lngZoom, 15); // Increased cap to 15x zoom
+      targetZoom = Math.max(targetZoom, 3); // Minimum 3x zoom for much better visibility
       
       // Calculate the pan needed to center on the midpoint
       const baseProjection = geoEquirectangular()
