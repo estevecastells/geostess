@@ -42,6 +42,15 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
     return () => ro.disconnect();
   }, []);
 
+  // Reset zoom when turn changes
+  useEffect(() => {
+    if (!showingResult) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      setUserInteracted(false);
+    }
+  }, [showingResult]);
+
   // Auto-zoom when showing result (unless user has interacted)
   useEffect(() => {
     if (showingResult && lastGuess && !userInteracted) {
@@ -110,11 +119,6 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
         setZoom(targetZoom);
         setPan({ x: panX, y: panY });
       }
-    } else if (!showingResult) {
-      // Reset zoom and pan for next round
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
-      setUserInteracted(false);
     }
   }, [showingResult, lastGuess, userInteracted, size.width, size.height]);
 
