@@ -136,7 +136,7 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
         <div className="space-y-6">
           {learningMode && (
             <div className="bg-accent/20 border border-accent rounded-lg p-3 text-center">
-              <p className="text-sm font-medium text-accent-foreground">
+              <p className="text-sm font-medium text-foreground">
                 🎓 Learning Mode - Take your time!
               </p>
             </div>

@@ -45,7 +45,7 @@ export const PopulationGuess = ({ country, onGuess, learningMode = false }: Popu
         <div className="space-y-4 md:space-y-6">
           {learningMode && (
             <div className="bg-accent/20 border border-accent rounded-lg p-3 text-center">
-              <p className="text-sm font-medium text-accent-foreground">
+              <p className="text-sm font-medium text-foreground">
                 🎓 Learning Mode - Take your time and learn!
               </p>
             </div>

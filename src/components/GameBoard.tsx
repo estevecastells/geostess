@@ -418,7 +418,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           <div className="fixed top-4 left-4 z-50 bg-card/95 backdrop-blur rounded-lg p-4 shadow-lg">
             <div className="text-xs text-muted-foreground mb-1">Round {currentRound} / {totalTurns}</div>
             <div className="text-sm font-bold">{players[currentPlayerIndex].name}'s turn</div>
-            {learningMode && <div className="text-xs text-accent-foreground mt-1">🎓 Learning Mode</div>}
+            {learningMode && <div className="text-xs text-foreground mt-1">🎓 Learning Mode</div>}
           </div>
 
           <div className="fixed top-4 right-4 z-50">
