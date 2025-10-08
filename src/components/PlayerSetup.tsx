@@ -316,7 +316,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
             <div className="space-y-4 pt-4">
               <div className="space-y-2">
                 <label htmlFor="turns" className="text-sm font-medium">
-                  Total Turns
+                  Turns per Player
                 </label>
                 <Input
                   id="turns"
@@ -328,7 +328,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                   className="text-center text-2xl font-bold h-14"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Between 1 and 50 turns total
+                  Each player will get {totalTurns} turn{parseInt(totalTurns) !== 1 ? 's' : ''}
                 </p>
               </div>
 
