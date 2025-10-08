@@ -55,12 +55,6 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
   }, []);
 
   const selectNewPopulationCountry = () => {
-    if (currentTurn > totalTurns) {
-      setGameOver(true);
-      toast.success("Game Over! All turns completed!");
-      return;
-    }
-
     const availableCountries = populationCountries.filter(
       (country) => !usedLocations.has(country.country)
     );
@@ -78,13 +72,6 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
   };
 
   const selectNewLocation = () => {
-    // Check if game should end (turn limit reached)
-    if (currentTurn > totalTurns) {
-      setGameOver(true);
-      toast.success("Game Over! All turns completed!");
-      return;
-    }
-
     const availableLocations = locations.filter(
       (loc) => !usedLocations.has(loc.displayName)
     );
@@ -204,6 +191,13 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
       setUsedLocations((prev) => new Set([...prev, currentPopulationCountry.country]));
     } else if (currentLocation) {
       setUsedLocations((prev) => new Set([...prev, currentLocation.displayName]));
+    }
+
+    // Check if we've reached the turn limit BEFORE incrementing
+    if (currentTurn >= totalTurns) {
+      setGameOver(true);
+      toast.success("Game Over! All turns completed!");
+      return;
     }
 
     // Move to next player
