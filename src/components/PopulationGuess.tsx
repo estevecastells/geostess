@@ -39,44 +39,44 @@ export const PopulationGuess = ({ country, onGuess }: PopulationGuessProps) => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4">
-      <Card className="w-full max-w-2xl p-8 shadow-[var(--shadow-game)]">
-        <div className="space-y-6">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4 overflow-y-auto py-24">
+      <Card className="w-full max-w-2xl p-6 md:p-8 shadow-[var(--shadow-game)] my-auto">
+        <div className="space-y-4 md:space-y-6">
           {/* Header */}
-          <div className="text-center space-y-3">
-            <div className="flex items-center justify-center gap-3">
-              <Globe className="w-12 h-12 text-primary animate-pulse" />
-              <h2 className="text-4xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          <div className="text-center space-y-2 md:space-y-3">
+            <div className="flex items-center justify-center gap-2 md:gap-3">
+              <Globe className="w-8 h-8 md:w-12 md:h-12 text-primary animate-pulse" />
+              <h2 className="text-2xl md:text-4xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
                 {country.country}
               </h2>
             </div>
-            <p className="text-muted-foreground text-lg">
+            <p className="text-muted-foreground text-base md:text-lg">
               Guess the population in 2024
             </p>
           </div>
 
           {/* Stats Display */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="bg-gradient-to-br from-primary/10 to-secondary/10 rounded-lg p-4 border border-primary/20">
-              <div className="flex items-center gap-2 mb-2">
-                <Users className="w-5 h-5 text-primary" />
-                <span className="text-sm font-medium text-muted-foreground">Area</span>
+          <div className="grid grid-cols-2 gap-3 md:gap-4">
+            <div className="bg-gradient-to-br from-primary/10 to-secondary/10 rounded-lg p-3 md:p-4 border border-primary/20">
+              <div className="flex items-center gap-2 mb-1 md:mb-2">
+                <Users className="w-4 h-4 md:w-5 md:h-5 text-primary" />
+                <span className="text-xs md:text-sm font-medium text-muted-foreground">Area</span>
               </div>
-              <p className="text-2xl font-bold text-foreground">{country.area}</p>
+              <p className="text-lg md:text-2xl font-bold text-foreground">{country.area}</p>
             </div>
-            <div className="bg-gradient-to-br from-secondary/10 to-accent/10 rounded-lg p-4 border border-secondary/20">
-              <div className="flex items-center gap-2 mb-2">
-                <TrendingUp className="w-5 h-5 text-secondary" />
-                <span className="text-sm font-medium text-muted-foreground">Density</span>
+            <div className="bg-gradient-to-br from-secondary/10 to-accent/10 rounded-lg p-3 md:p-4 border border-secondary/20">
+              <div className="flex items-center gap-2 mb-1 md:mb-2">
+                <TrendingUp className="w-4 h-4 md:w-5 md:h-5 text-secondary" />
+                <span className="text-xs md:text-sm font-medium text-muted-foreground">Density</span>
               </div>
-              <p className="text-2xl font-bold text-foreground">{country.density}/km²</p>
+              <p className="text-lg md:text-2xl font-bold text-foreground">{country.density}/km²</p>
             </div>
           </div>
 
           {!submitted ? (
             <>
               {/* Input Section */}
-              <div className="space-y-4">
+              <div className="space-y-3 md:space-y-4">
                 <label htmlFor="population-guess" className="block text-sm font-medium text-center">
                   Enter your guess
                 </label>
@@ -89,7 +89,7 @@ export const PopulationGuess = ({ country, onGuess }: PopulationGuessProps) => {
                     setGuess(formatted);
                   }}
                   placeholder="e.g., 50,000,000"
-                  className="text-center text-3xl font-bold h-16"
+                  className="text-center text-2xl md:text-3xl font-bold h-12 md:h-16"
                   onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
                 />
                 <p className="text-xs text-muted-foreground text-center">
@@ -100,7 +100,7 @@ export const PopulationGuess = ({ country, onGuess }: PopulationGuessProps) => {
               <Button
                 onClick={handleSubmit}
                 disabled={!guess}
-                className="w-full h-14 text-lg font-semibold bg-gradient-to-r from-primary to-secondary hover:opacity-90"
+                className="w-full h-12 md:h-14 text-base md:text-lg font-semibold bg-gradient-to-r from-primary to-secondary hover:opacity-90"
               >
                 Submit Guess
               </Button>
@@ -108,40 +108,40 @@ export const PopulationGuess = ({ country, onGuess }: PopulationGuessProps) => {
           ) : (
             <>
               {/* Results */}
-              <div className="space-y-4 animate-fade-in">
-                <div className="bg-gradient-to-r from-primary/20 to-secondary/20 rounded-lg p-6 text-center border-2 border-primary/30">
-                  <p className="text-sm text-muted-foreground mb-2">Actual Population</p>
-                  <p className="text-4xl font-bold text-primary">
+              <div className="space-y-3 md:space-y-4 animate-fade-in">
+                <div className="bg-gradient-to-r from-primary/20 to-secondary/20 rounded-lg p-4 md:p-6 text-center border-2 border-primary/30">
+                  <p className="text-xs md:text-sm text-muted-foreground mb-2">Actual Population</p>
+                  <p className="text-2xl md:text-4xl font-bold text-primary">
                     {country.population2024.toLocaleString()}
                   </p>
-                  <p className="text-lg text-muted-foreground mt-2">
+                  <p className="text-sm md:text-lg text-muted-foreground mt-1 md:mt-2">
                     ({formatPopulation(country.population2024)})
                   </p>
                 </div>
 
-                <div className="bg-gradient-to-r from-secondary/20 to-accent/20 rounded-lg p-6 text-center border-2 border-secondary/30">
-                  <p className="text-sm text-muted-foreground mb-2">Your Guess</p>
-                  <p className="text-3xl font-bold text-foreground">
+                <div className="bg-gradient-to-r from-secondary/20 to-accent/20 rounded-lg p-4 md:p-6 text-center border-2 border-secondary/30">
+                  <p className="text-xs md:text-sm text-muted-foreground mb-2">Your Guess</p>
+                  <p className="text-xl md:text-3xl font-bold text-foreground">
                     {parseInt(guess.replace(/,/g, "")).toLocaleString()}
                   </p>
                 </div>
 
-                <div className="bg-gradient-to-r from-accent/20 to-primary/20 rounded-lg p-6 text-center border-2 border-accent/30">
-                  <p className="text-sm text-muted-foreground mb-2">Score</p>
-                  <p className="text-5xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+                <div className="bg-gradient-to-r from-accent/20 to-primary/20 rounded-lg p-4 md:p-6 text-center border-2 border-accent/30">
+                  <p className="text-xs md:text-sm text-muted-foreground mb-2">Score</p>
+                  <p className="text-3xl md:text-5xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
                     {score}
                   </p>
-                  <p className="text-sm text-muted-foreground mt-2">out of 1000</p>
+                  <p className="text-xs md:text-sm text-muted-foreground mt-1 md:mt-2">out of 1000</p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div className="bg-muted/50 rounded p-3 text-center">
-                    <p className="text-muted-foreground">World Rank</p>
-                    <p className="text-xl font-bold text-foreground">#{country.worldRank}</p>
+                <div className="grid grid-cols-2 gap-2 md:gap-3 text-sm">
+                  <div className="bg-muted/50 rounded p-2 md:p-3 text-center">
+                    <p className="text-xs md:text-sm text-muted-foreground">World Rank</p>
+                    <p className="text-lg md:text-xl font-bold text-foreground">#{country.worldRank}</p>
                   </div>
-                  <div className="bg-muted/50 rounded p-3 text-center">
-                    <p className="text-muted-foreground">World %</p>
-                    <p className="text-xl font-bold text-foreground">
+                  <div className="bg-muted/50 rounded p-2 md:p-3 text-center">
+                    <p className="text-xs md:text-sm text-muted-foreground">World %</p>
+                    <p className="text-lg md:text-xl font-bold text-foreground">
                       {(country.worldPercentage * 100).toFixed(2)}%
                     </p>
                   </div>
