@@ -111,8 +111,20 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     return Math.round(distance);
   };
 
-  const calculatePoints = (distance: number): number => {
-    // Adjust distances based on radius multiplier (for cities mode)
+  const calculatePoints = (distance: number, clickedCountryId?: string): number => {
+    // For countries mode: hit or miss based on border detection
+    if (gameMode === "countries" && clickedCountryId) {
+      // If clicked country matches target country, full points
+      const targetCountryName = currentLocation?.name || currentLocation?.displayName;
+      if (clickedCountryId === targetCountryName) {
+        return 1000; // Perfect hit
+      } else {
+        return 0; // Miss - clicked wrong country
+      }
+    }
+    
+    // For cities mode: distance-based scoring with radius multiplier
+    // Adjust distances based on radius multiplier
     // Lower multiplier = harder (requires closer guesses for same points)
     const adjustedDistance = distance / radiusMultiplier;
     
@@ -133,7 +145,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     return 0;
   };
 
-  const handleMapClick = (lat: number, lng: number) => {
+  const handleMapClick = (lat: number, lng: number, clickedCountryId?: string) => {
     if (!currentLocation || isShowingResult) return;
 
     const distance = calculateDistance(
@@ -142,7 +154,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
       currentLocation.lat,
       currentLocation.lng
     );
-    const points = calculatePoints(distance);
+    const points = calculatePoints(distance, clickedCountryId);
 
     const result: GuessResult = {
       location: currentLocation,
@@ -163,12 +175,19 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
 
     // Show result toast with better feedback and progress bar
     let feedback = "";
-    if (distance < 50) feedback = "🎯 Perfect!";
-    else if (distance < 200) feedback = "🔥 Excellent!";
-    else if (distance < 500) feedback = "👍 Very good!";
-    else if (distance < 1000) feedback = "👌 Good!";
-    else if (distance < 2000) feedback = "😐 Not bad!";
-    else feedback = "😅 Keep trying!";
+    if (gameMode === "countries") {
+      // For countries mode: hit or miss feedback
+      if (points === 1000) feedback = "🎯 Perfect! Correct country!";
+      else feedback = "❌ Wrong country!";
+    } else {
+      // For cities mode: distance-based feedback
+      if (distance < 50) feedback = "🎯 Perfect!";
+      else if (distance < 200) feedback = "🔥 Excellent!";
+      else if (distance < 500) feedback = "👍 Very good!";
+      else if (distance < 1000) feedback = "👌 Good!";
+      else if (distance < 2000) feedback = "😐 Not bad!";
+      else feedback = "😅 Keep trying!";
+    }
     
     const duration = 4000;
     toast.custom(
@@ -185,9 +204,16 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           </div>
           <div className="flex items-center gap-3 mt-1">
             <div className="text-lg font-bold">{feedback}</div>
-            <div className="text-sm">
-              {distance.toFixed(0)}km away - +{points} points
-            </div>
+            {gameMode !== "countries" && (
+              <div className="text-sm">
+                {distance.toFixed(0)}km away - +{points} points
+              </div>
+            )}
+            {gameMode === "countries" && (
+              <div className="text-sm">
+                +{points} points
+              </div>
+            )}
           </div>
         </div>
       ),

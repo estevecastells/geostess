@@ -6,7 +6,7 @@ import { MapPin, Target, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface MapViewProps {
-  onMapClick: (lat: number, lng: number) => void;
+  onMapClick: (lat: number, lng: number, clickedCountryId?: string) => void;
   lastGuess?: {
     location: { lat: number; lng: number };
     guessLat: number;
@@ -125,7 +125,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
   // Prepare GeoJSON features from topojson
   const countries = useMemo(() => {
     const topo = world110m as unknown as Topology;
-    const geo = feature(topo, (topo.objects as any).countries);
+    const geo = feature(topo, (topo.objects as any).countries) as any;
     return geo;
   }, []);
 
@@ -159,7 +159,26 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
     while (normLng > 180) normLng -= 360;
     while (normLng < -180) normLng += 360;
 
-    onMapClick(lat, normLng);
+    // Find which country was clicked
+    let clickedCountryId: string | undefined;
+    if (countries?.features) {
+      const clickedCountry = countries.features.find((country: any) => {
+        const path = geoPath(projection);
+        const countryPath = path(country);
+        if (!countryPath) return false;
+        
+        // Use Canvas API to check if point is in path
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return false;
+        
+        const path2d = new Path2D(countryPath);
+        return ctx.isPointInPath(path2d, loc.x, loc.y);
+      });
+      clickedCountryId = clickedCountry?.properties?.name;
+    }
+
+    onMapClick(lat, normLng, clickedCountryId);
   };
 
   const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
