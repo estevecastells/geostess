@@ -9,12 +9,14 @@ const Index = () => {
   const [totalTurns, setTotalTurns] = useState(10);
   const [gameMode, setGameMode] = useState<GameMode>("countries");
   const [radiusMultiplier, setRadiusMultiplier] = useState(1);
+  const [hideCountryName, setHideCountryName] = useState(false);
 
-  const handleStartGame = (playersList: { name: string }[], turns: number, mode: GameMode, radius: number) => {
+  const handleStartGame = (playersList: { name: string }[], turns: number, mode: GameMode, radius: number, hideCountry: boolean) => {
     setPlayers(playersList);
     setTotalTurns(turns);
     setGameMode(mode);
     setRadiusMultiplier(radius);
+    setHideCountryName(hideCountry);
     setGameStarted(true);
   };
 
@@ -27,7 +29,7 @@ const Index = () => {
     return <PlayerSetup onStartGame={handleStartGame} />;
   }
 
-  return <GameBoard players={players} totalTurns={totalTurns} gameMode={gameMode} radiusMultiplier={radiusMultiplier} onRestart={handleRestart} />;
+  return <GameBoard players={players} totalTurns={totalTurns} gameMode={gameMode} radiusMultiplier={radiusMultiplier} hideCountryName={hideCountryName} onRestart={handleRestart} />;
 };
 
 export default Index;

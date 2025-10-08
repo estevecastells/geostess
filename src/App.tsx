@@ -5,6 +5,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
+import CountriesQuiz from "./pages/CountriesQuiz";
+import CitiesQuiz from "./pages/CitiesQuiz";
+import PopulationQuiz from "./pages/PopulationQuiz";
+import RankQuiz from "./pages/RankQuiz";
 
 const queryClient = new QueryClient();
 
@@ -16,6 +20,10 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Index />} />
+          <Route path="/countries-quiz" element={<CountriesQuiz />} />
+          <Route path="/cities-quiz" element={<CitiesQuiz />} />
+          <Route path="/population-quiz" element={<PopulationQuiz />} />
+          <Route path="/rank-quiz" element={<RankQuiz />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

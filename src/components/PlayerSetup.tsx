@@ -5,10 +5,11 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import { GameMode } from "@/data/locations";
 
 interface PlayerSetupProps {
-  onStartGame: (players: { name: string }[], totalTurns: number, mode: GameMode, radiusMultiplier: number) => void;
+  onStartGame: (players: { name: string }[], totalTurns: number, mode: GameMode, radiusMultiplier: number, hideCountryName: boolean) => void;
 }
 
 export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
@@ -18,6 +19,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   const [totalTurns, setTotalTurns] = useState<string>("10");
   const [gameMode, setGameMode] = useState<GameMode>("countries");
   const [radiusMultiplier, setRadiusMultiplier] = useState<number>(1);
+  const [hideCountryName, setHideCountryName] = useState<boolean>(false);
   const [showSeoContent, setShowSeoContent] = useState<boolean>(false);
   const seoContentRef = useRef<HTMLElement>(null);
   const heroRef = useRef<HTMLElement>(null);
@@ -52,7 +54,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   const handleStart = () => {
     const players = playerNames.map(name => ({ name: name.trim() || "Player" }));
     const turns = parseInt(totalTurns);
-    onStartGame(players, turns, gameMode, radiusMultiplier);
+    onStartGame(players, turns, gameMode, radiusMultiplier, hideCountryName);
   };
 
   const handleToggleSeoContent = () => {
@@ -233,26 +235,44 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               </RadioGroup>
 
               {gameMode === 'cities' && (
-                <div className="space-y-3 pt-2">
-                  <Label className="text-sm font-medium">
-                    Difficulty (scoring radius multiplier)
-                  </Label>
-                  <div className="space-y-2">
-                    <Slider
-                      value={[radiusMultiplier]}
-                      onValueChange={(value) => setRadiusMultiplier(value[0])}
-                      min={0.5}
-                      max={2}
-                      step={0.1}
-                      className="w-full"
-                    />
-                    <div className="flex justify-between text-xs text-muted-foreground">
-                      <span>Harder (×{radiusMultiplier.toFixed(1)})</span>
-                      <span>{radiusMultiplier === 1 ? 'Normal' : radiusMultiplier < 1 ? 'Hard' : 'Easy'}</span>
+                <div className="space-y-4 pt-2">
+                  <div className="space-y-3">
+                    <Label className="text-sm font-medium">
+                      Difficulty (scoring radius multiplier)
+                    </Label>
+                    <div className="space-y-2">
+                      <Slider
+                        value={[radiusMultiplier]}
+                        onValueChange={(value) => setRadiusMultiplier(value[0])}
+                        min={0.5}
+                        max={2}
+                        step={0.1}
+                        className="w-full"
+                      />
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span>Harder (×{radiusMultiplier.toFixed(1)})</span>
+                        <span>{radiusMultiplier === 1 ? 'Normal' : radiusMultiplier < 1 ? 'Hard' : 'Easy'}</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Lower values require more precision for high scores
+                      </p>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      Lower values require more precision for high scores
-                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 border border-border rounded-lg bg-background/50">
+                    <div className="flex-1">
+                      <Label htmlFor="hide-country" className="text-sm font-medium cursor-pointer">
+                        Hide country name (Expert Mode)
+                      </Label>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Show only city name without country for extra challenge
+                      </p>
+                    </div>
+                    <Switch
+                      id="hide-country"
+                      checked={hideCountryName}
+                      onCheckedChange={setHideCountryName}
+                    />
                   </div>
                 </div>
               )}
@@ -529,7 +549,44 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               </li>
             </ul>
           </article>
-          </section>
+
+          {/* Quiz Links Section */}
+          <article className="bg-card/80 backdrop-blur rounded-lg p-8">
+            <h2 className="text-2xl font-bold mb-4 text-foreground text-center">
+              Explore Our Quiz Modes
+            </h2>
+            <div className="grid md:grid-cols-2 gap-4">
+              <a 
+                href="/countries-quiz"
+                className="block p-4 border-2 border-primary/30 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
+              >
+                <h3 className="font-bold text-lg mb-1">🌍 Countries Quiz</h3>
+                <p className="text-sm text-muted-foreground">Locate 230+ countries on the world map</p>
+              </a>
+              <a 
+                href="/cities-quiz"
+                className="block p-4 border-2 border-primary/30 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
+              >
+                <h3 className="font-bold text-lg mb-1">🏙️ Cities Quiz</h3>
+                <p className="text-sm text-muted-foreground">Find major cities with adjustable difficulty</p>
+              </a>
+              <a 
+                href="/population-quiz"
+                className="block p-4 border-2 border-primary/30 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
+              >
+                <h3 className="font-bold text-lg mb-1">📊 Population Quiz</h3>
+                <p className="text-sm text-muted-foreground">Guess country populations accurately</p>
+              </a>
+              <a 
+                href="/rank-quiz"
+                className="block p-4 border-2 border-primary/30 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
+              >
+                <h3 className="font-bold text-lg mb-1">🏆 Rank Quiz</h3>
+                <p className="text-sm text-muted-foreground">Guess global population rankings</p>
+              </a>
+            </div>
+          </article>
+        </section>
         )}
       </main>
     </div>

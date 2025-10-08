@@ -20,6 +20,7 @@ interface GameBoardProps {
   totalTurns: number;
   gameMode: GameMode;
   radiusMultiplier: number;
+  hideCountryName: boolean;
   onRestart: () => void;
 }
 
@@ -31,7 +32,7 @@ interface GuessResult {
   points: number;
 }
 
-export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiusMultiplier, onRestart }: GameBoardProps) => {
+export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiusMultiplier, hideCountryName, onRestart }: GameBoardProps) => {
   const [players, setPlayers] = useState<Player[]>(initialPlayers.map(p => ({ ...p, score: 0 })));
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
   const [currentLocation, setCurrentLocation] = useState<Location | null>(null);
@@ -348,7 +349,11 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
         
         {currentLocation && (
           <div className="absolute left-1/2 -translate-x-1/2 text-lg">
-            Find: <span className="font-bold text-primary">{currentLocation.displayName}</span>
+            Find: <span className="font-bold text-primary">
+              {gameMode === "cities" && hideCountryName && 'name' in currentLocation
+                ? currentLocation.name
+                : currentLocation.displayName}
+            </span>
           </div>
         )}
         
