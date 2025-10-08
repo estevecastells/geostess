@@ -2,8 +2,11 @@ import { useState, useEffect } from "react";
 import { MapView } from "./MapView";
 import { ScoreBoard } from "./ScoreBoard";
 import { TurnIndicator } from "./TurnIndicator";
+import { PopulationGuess } from "./PopulationGuess";
+import { RankGuess } from "./RankGuess";
 import { Button } from "@/components/ui/button";
 import { getLocations, GameMode, Location } from "@/data/locations";
+import { populationData, PopulationData } from "@/data/population";
 import { toast } from "sonner";
 
 interface Player {
@@ -32,16 +35,47 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
   const [players, setPlayers] = useState<Player[]>(initialPlayers.map(p => ({ ...p, score: 0 })));
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
   const [currentLocation, setCurrentLocation] = useState<Location | null>(null);
+  const [currentPopulationCountry, setCurrentPopulationCountry] = useState<PopulationData | null>(null);
   const [usedLocations, setUsedLocations] = useState<Set<string>>(new Set());
   const [lastGuess, setLastGuess] = useState<GuessResult | null>(null);
   const [isShowingResult, setIsShowingResult] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [currentTurn, setCurrentTurn] = useState(1);
   const [locations] = useState<Location[]>(() => getLocations(gameMode));
+  const [populationCountries] = useState<PopulationData[]>(() => populationData);
+
+  const isPopulationMode = gameMode === "population" || gameMode === "rank";
 
   useEffect(() => {
-    selectNewLocation();
+    if (isPopulationMode) {
+      selectNewPopulationCountry();
+    } else {
+      selectNewLocation();
+    }
   }, []);
+
+  const selectNewPopulationCountry = () => {
+    if (currentTurn > totalTurns) {
+      setGameOver(true);
+      toast.success("Game Over! All turns completed!");
+      return;
+    }
+
+    const availableCountries = populationCountries.filter(
+      (country) => !usedLocations.has(country.country)
+    );
+
+    if (availableCountries.length === 0) {
+      setGameOver(true);
+      toast.success("Game Over! All countries used!");
+      return;
+    }
+
+    const randomIndex = Math.floor(Math.random() * availableCountries.length);
+    const selected = availableCountries[randomIndex];
+    setCurrentPopulationCountry(selected);
+    setIsShowingResult(false);
+  };
 
   const selectNewLocation = () => {
     // Check if game should end (turn limit reached)
@@ -156,9 +190,19 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     );
   };
 
+  const handlePopulationGuess = (points: number) => {
+    // Update player score
+    const updatedPlayers = [...players];
+    updatedPlayers[currentPlayerIndex].score += points;
+    setPlayers(updatedPlayers);
+    setIsShowingResult(true);
+  };
+
   const handleNextTurn = () => {
-    // Mark location as used
-    if (currentLocation) {
+    // Mark location/country as used
+    if (isPopulationMode && currentPopulationCountry) {
+      setUsedLocations((prev) => new Set([...prev, currentPopulationCountry.country]));
+    } else if (currentLocation) {
       setUsedLocations((prev) => new Set([...prev, currentLocation.displayName]));
     }
 
@@ -168,8 +212,12 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     // Increment turn counter
     setCurrentTurn((prev) => prev + 1);
     
-    // Select new location
-    selectNewLocation();
+    // Select new location or country
+    if (isPopulationMode) {
+      selectNewPopulationCountry();
+    } else {
+      selectNewLocation();
+    }
   };
 
   if (gameOver) {
@@ -216,6 +264,55 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     );
   }
 
+  // For population-based modes, show different UI
+  if (isPopulationMode && currentPopulationCountry && !gameOver) {
+    if (!isShowingResult) {
+      return (
+        <div className="relative">
+          {gameMode === "population" ? (
+            <PopulationGuess country={currentPopulationCountry} onGuess={handlePopulationGuess} />
+          ) : (
+            <RankGuess country={currentPopulationCountry} onGuess={handlePopulationGuess} />
+          )}
+          
+          {/* Overlay info */}
+          <div className="fixed top-4 left-4 z-50 bg-card/95 backdrop-blur rounded-lg p-4 shadow-lg">
+            <div className="text-xs text-muted-foreground mb-1">Turn {currentTurn} / {totalTurns}</div>
+            <div className="text-sm font-bold">{players[currentPlayerIndex].name}'s turn</div>
+          </div>
+
+          <div className="fixed top-4 right-4 z-50">
+            <Button variant="outline" size="sm" onClick={onRestart}>
+              Restart
+            </Button>
+          </div>
+        </div>
+      );
+    } else {
+      // Show next turn button after guess
+      return (
+        <div className="relative">
+          {gameMode === "population" ? (
+            <PopulationGuess country={currentPopulationCountry} onGuess={handlePopulationGuess} />
+          ) : (
+            <RankGuess country={currentPopulationCountry} onGuess={handlePopulationGuess} />
+          )}
+          
+          <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50">
+            <Button
+              onClick={handleNextTurn}
+              size="lg"
+              className="bg-gradient-to-r from-accent to-primary shadow-[var(--shadow-game)] text-lg px-8"
+            >
+              Next Turn →
+            </Button>
+          </div>
+        </div>
+      );
+    }
+  }
+
+  // Original map-based gameplay
   return (
     <div className="h-screen flex flex-col bg-map-bg">
       <div className="flex items-center justify-between p-4 bg-card/95 backdrop-blur shadow-md">

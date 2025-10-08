@@ -1,0 +1,160 @@
+import { useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Trophy, Medal, Award } from "lucide-react";
+import { PopulationData, formatPopulation } from "@/data/population";
+
+interface RankGuessProps {
+  country: PopulationData;
+  onGuess: (score: number) => void;
+}
+
+export const RankGuess = ({ country, onGuess }: RankGuessProps) => {
+  const [guess, setGuess] = useState<string>("");
+  const [submitted, setSubmitted] = useState(false);
+  const [score, setScore] = useState<number | null>(null);
+
+  const handleSubmit = () => {
+    const guessNum = parseInt(guess);
+    if (isNaN(guessNum) || guessNum <= 0) return;
+
+    const actualRank = country.worldRank;
+    const difference = Math.abs(actualRank - guessNum);
+    
+    // Score from 0-1000, higher is better
+    // Perfect guess = 1000, off by 1 = ~950, off by 10 = ~500, etc.
+    let calculatedScore = Math.max(0, 1000 - (difference * 50));
+    calculatedScore = Math.round(calculatedScore);
+    
+    setScore(calculatedScore);
+    setSubmitted(true);
+    onGuess(calculatedScore);
+  };
+
+  const getRankIcon = () => {
+    if (country.worldRank === 1) return <Trophy className="w-16 h-16 text-yellow-500 animate-bounce" />;
+    if (country.worldRank <= 3) return <Medal className="w-16 h-16 text-orange-500 animate-bounce" />;
+    if (country.worldRank <= 10) return <Award className="w-16 h-16 text-blue-500 animate-bounce" />;
+    return <Trophy className="w-16 h-16 text-primary animate-pulse" />;
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4">
+      <Card className="w-full max-w-2xl p-8 shadow-[var(--shadow-game)]">
+        <div className="space-y-6">
+          {/* Header */}
+          <div className="text-center space-y-4">
+            <div className="flex justify-center">
+              <div className="bg-gradient-to-br from-primary/20 to-secondary/20 rounded-full p-4 border-4 border-primary/30">
+                <Trophy className="w-12 h-12 text-primary" />
+              </div>
+            </div>
+            <h2 className="text-4xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+              {country.country}
+            </h2>
+            <p className="text-muted-foreground text-lg">
+              Guess its population rank in the world
+            </p>
+          </div>
+
+          {/* Population Display */}
+          <div className="bg-gradient-to-r from-primary/10 to-secondary/10 rounded-lg p-6 border border-primary/20">
+            <p className="text-center text-sm text-muted-foreground mb-2">Population 2024</p>
+            <p className="text-center text-3xl font-bold text-primary">
+              {country.population2024.toLocaleString()}
+            </p>
+            <p className="text-center text-lg text-muted-foreground mt-1">
+              ({formatPopulation(country.population2024)})
+            </p>
+          </div>
+
+          {!submitted ? (
+            <>
+              {/* Input Section */}
+              <div className="space-y-4">
+                <label htmlFor="rank-guess" className="block text-sm font-medium text-center">
+                  What is its world rank by population?
+                </label>
+                <div className="flex items-center justify-center gap-3">
+                  <span className="text-3xl font-bold text-muted-foreground">#</span>
+                  <Input
+                    id="rank-guess"
+                    type="number"
+                    min="1"
+                    max="234"
+                    value={guess}
+                    onChange={(e) => setGuess(e.target.value)}
+                    placeholder="1-234"
+                    className="text-center text-3xl font-bold h-16 w-48"
+                    onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground text-center">
+                  1 = highest population, 234 = lowest population
+                </p>
+              </div>
+
+              <Button
+                onClick={handleSubmit}
+                disabled={!guess}
+                className="w-full h-14 text-lg font-semibold bg-gradient-to-r from-primary to-secondary hover:opacity-90"
+              >
+                Submit Guess
+              </Button>
+            </>
+          ) : (
+            <>
+              {/* Results */}
+              <div className="space-y-4 animate-fade-in">
+                <div className="flex justify-center mb-4">
+                  {getRankIcon()}
+                </div>
+
+                <div className="bg-gradient-to-r from-primary/20 to-secondary/20 rounded-lg p-6 text-center border-2 border-primary/30">
+                  <p className="text-sm text-muted-foreground mb-2">Actual World Rank</p>
+                  <p className="text-6xl font-bold text-primary">
+                    #{country.worldRank}
+                  </p>
+                </div>
+
+                <div className="bg-gradient-to-r from-secondary/20 to-accent/20 rounded-lg p-6 text-center border-2 border-secondary/30">
+                  <p className="text-sm text-muted-foreground mb-2">Your Guess</p>
+                  <p className="text-5xl font-bold text-foreground">
+                    #{guess}
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-2">
+                    Off by {Math.abs(country.worldRank - parseInt(guess))} {Math.abs(country.worldRank - parseInt(guess)) === 1 ? 'position' : 'positions'}
+                  </p>
+                </div>
+
+                <div className="bg-gradient-to-r from-accent/20 to-primary/20 rounded-lg p-6 text-center border-2 border-accent/30">
+                  <p className="text-sm text-muted-foreground mb-2">Score</p>
+                  <p className="text-5xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+                    {score}
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-2">out of 1000</p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="bg-muted/50 rounded p-3 text-center">
+                    <p className="text-muted-foreground">World %</p>
+                    <p className="text-xl font-bold text-foreground">
+                      {(country.worldPercentage * 100).toFixed(2)}%
+                    </p>
+                  </div>
+                  <div className="bg-muted/50 rounded p-3 text-center">
+                    <p className="text-muted-foreground">Growth Rate</p>
+                    <p className="text-xl font-bold text-foreground">
+                      {country.growthRate > 0 ? '+' : ''}{(country.growthRate * 100).toFixed(2)}%
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+};

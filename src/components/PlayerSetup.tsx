@@ -211,6 +211,24 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                       <div className="text-sm text-muted-foreground">Find major cities around the world</div>
                     </Label>
                   </div>
+                  
+                  <div className={`flex items-center space-x-3 border-2 rounded-lg p-4 cursor-pointer transition-all ${gameMode === 'population' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
+                       onClick={() => setGameMode('population')}>
+                    <RadioGroupItem value="population" id="population" />
+                    <Label htmlFor="population" className="flex-1 cursor-pointer">
+                      <div className="font-semibold text-lg">Population Guess</div>
+                      <div className="text-sm text-muted-foreground">Guess country populations</div>
+                    </Label>
+                  </div>
+                  
+                  <div className={`flex items-center space-x-3 border-2 rounded-lg p-4 cursor-pointer transition-all ${gameMode === 'rank' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
+                       onClick={() => setGameMode('rank')}>
+                    <RadioGroupItem value="rank" id="rank" />
+                    <Label htmlFor="rank" className="flex-1 cursor-pointer">
+                      <div className="font-semibold text-lg">Population Rank</div>
+                      <div className="text-sm text-muted-foreground">Guess country population rankings</div>
+                    </Label>
+                  </div>
                 </div>
               </RadioGroup>
 
