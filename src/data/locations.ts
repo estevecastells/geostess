@@ -5,7 +5,7 @@ export type Location = (Country | City) & {
   displayName: string;
 };
 
-export type GameMode = "countries" | "cities" | "population" | "rank";
+export type GameMode = "countries" | "cities" | "population" | "rank" | "flags";
 
 export const getLocations = (mode: GameMode): Location[] => {
   if (mode === "cities") {

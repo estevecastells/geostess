@@ -4,9 +4,11 @@ import { ScoreBoard } from "./ScoreBoard";
 import { TurnIndicator } from "./TurnIndicator";
 import { PopulationGuess } from "./PopulationGuess";
 import { RankGuess } from "./RankGuess";
+import { FlagGuess } from "./FlagGuess";
 import { Button } from "@/components/ui/button";
 import { getLocations, GameMode, Location } from "@/data/locations";
 import { populationData, PopulationData } from "@/data/population";
+import { countries, Country } from "@/data/countries";
 import { toast } from "sonner";
 
 interface Player {
@@ -21,6 +23,7 @@ interface GameBoardProps {
   gameMode: GameMode;
   radiusMultiplier: number;
   hideCountryName: boolean;
+  learningMode: boolean;
   onRestart: () => void;
 }
 
@@ -32,11 +35,12 @@ interface GuessResult {
   points: number;
 }
 
-export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiusMultiplier, hideCountryName, onRestart }: GameBoardProps) => {
+export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiusMultiplier, hideCountryName, learningMode, onRestart }: GameBoardProps) => {
   const [players, setPlayers] = useState<Player[]>(initialPlayers.map(p => ({ ...p, score: 0 })));
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
   const [currentLocation, setCurrentLocation] = useState<Location | null>(null);
   const [currentPopulationCountry, setCurrentPopulationCountry] = useState<PopulationData | null>(null);
+  const [currentFlagCountry, setCurrentFlagCountry] = useState<Country | null>(null);
   const [usedLocations, setUsedLocations] = useState<Set<string>>(new Set());
   const [lastGuess, setLastGuess] = useState<GuessResult | null>(null);
   const [isShowingResult, setIsShowingResult] = useState(false);
@@ -44,12 +48,16 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
   const [currentRound, setCurrentRound] = useState(1);
   const [locations] = useState<Location[]>(() => getLocations(gameMode));
   const [populationCountries] = useState<PopulationData[]>(() => populationData);
+  const [flagCountries] = useState<Country[]>(() => countries);
 
   const isPopulationMode = gameMode === "population" || gameMode === "rank";
+  const isFlagMode = gameMode === "flags";
 
   useEffect(() => {
     if (isPopulationMode) {
       selectNewPopulationCountry();
+    } else if (isFlagMode) {
+      selectNewFlagCountry();
     } else {
       selectNewLocation();
     }
@@ -69,6 +77,23 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     const randomIndex = Math.floor(Math.random() * availableCountries.length);
     const selected = availableCountries[randomIndex];
     setCurrentPopulationCountry(selected);
+    setIsShowingResult(false);
+  };
+
+  const selectNewFlagCountry = () => {
+    const availableCountries = flagCountries.filter(
+      (country) => !usedLocations.has(country.name)
+    );
+
+    if (availableCountries.length === 0) {
+      setGameOver(true);
+      toast.success("Game Over! All flags guessed!");
+      return;
+    }
+
+    const randomIndex = Math.floor(Math.random() * availableCountries.length);
+    const selected = availableCountries[randomIndex];
+    setCurrentFlagCountry(selected);
     setIsShowingResult(false);
   };
 
@@ -229,10 +254,27 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     setIsShowingResult(true);
   };
 
+  const handleFlagGuess = (points: number, isCorrect: boolean) => {
+    // Update player score
+    const updatedPlayers = [...players];
+    updatedPlayers[currentPlayerIndex].score += points;
+    setPlayers(updatedPlayers);
+    setIsShowingResult(true);
+
+    // Show feedback in learning mode
+    if (learningMode && !isCorrect && currentFlagCountry) {
+      setTimeout(() => {
+        toast.info(`The correct answer was ${currentFlagCountry.name}`);
+      }, 500);
+    }
+  };
+
   const handleNextTurn = () => {
     // Mark location/country as used
     if (isPopulationMode && currentPopulationCountry) {
       setUsedLocations((prev) => new Set([...prev, currentPopulationCountry.country]));
+    } else if (isFlagMode && currentFlagCountry) {
+      setUsedLocations((prev) => new Set([...prev, currentFlagCountry.name]));
     } else if (currentLocation) {
       setUsedLocations((prev) => new Set([...prev, currentLocation.displayName]));
     }
@@ -256,6 +298,8 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     // Select new location or country
     if (isPopulationMode) {
       selectNewPopulationCountry();
+    } else if (isFlagMode) {
+      selectNewFlagCountry();
     } else {
       selectNewLocation();
     }
@@ -305,6 +349,50 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     );
   }
 
+  // For flag recognition mode
+  if (isFlagMode && currentFlagCountry && !gameOver) {
+    return (
+      <div className="relative min-h-screen">
+        <FlagGuess 
+          key={currentFlagCountry.name} 
+          country={currentFlagCountry} 
+          onGuess={handleFlagGuess}
+          learningMode={learningMode}
+        />
+        
+        {/* Overlay info */}
+        <div className="fixed top-4 left-4 z-50 bg-card/95 backdrop-blur rounded-lg p-4 shadow-lg">
+          <div className="text-xs text-muted-foreground mb-1">Round {currentRound} / {totalTurns}</div>
+          <div className="text-sm font-bold">{players[currentPlayerIndex].name}'s turn</div>
+          {learningMode && <div className="text-xs text-accent-foreground mt-1">🎓 Learning Mode</div>}
+        </div>
+
+        <div className="fixed top-4 right-4 z-50">
+          <Button variant="outline" size="sm" onClick={onRestart}>
+            Restart
+          </Button>
+        </div>
+
+        {isShowingResult && (
+          <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50">
+            <Button
+              onClick={handleNextTurn}
+              size="lg"
+              className="bg-gradient-to-r from-accent to-primary shadow-[var(--shadow-game)] text-lg px-8"
+            >
+              Next Turn →
+            </Button>
+          </div>
+        )}
+
+        {/* ScoreBoard at the bottom */}
+        <div className="fixed bottom-0 left-0 right-0 z-40">
+          <ScoreBoard players={players} currentPlayerIndex={currentPlayerIndex} />
+        </div>
+      </div>
+    );
+  }
+
   // For population-based modes, show different UI
   if (isPopulationMode && currentPopulationCountry && !gameOver) {
     if (!isShowingResult) {
@@ -314,13 +402,15 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
             <PopulationGuess 
               key={currentPopulationCountry.country} 
               country={currentPopulationCountry} 
-              onGuess={handlePopulationGuess} 
+              onGuess={handlePopulationGuess}
+              learningMode={learningMode}
             />
           ) : (
             <RankGuess 
               key={currentPopulationCountry.country} 
               country={currentPopulationCountry} 
-              onGuess={handlePopulationGuess} 
+              onGuess={handlePopulationGuess}
+              learningMode={learningMode}
             />
           )}
           
@@ -328,6 +418,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           <div className="fixed top-4 left-4 z-50 bg-card/95 backdrop-blur rounded-lg p-4 shadow-lg">
             <div className="text-xs text-muted-foreground mb-1">Round {currentRound} / {totalTurns}</div>
             <div className="text-sm font-bold">{players[currentPlayerIndex].name}'s turn</div>
+            {learningMode && <div className="text-xs text-accent-foreground mt-1">🎓 Learning Mode</div>}
           </div>
 
           <div className="fixed top-4 right-4 z-50">
@@ -350,13 +441,15 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
             <PopulationGuess 
               key={currentPopulationCountry.country} 
               country={currentPopulationCountry} 
-              onGuess={handlePopulationGuess} 
+              onGuess={handlePopulationGuess}
+              learningMode={learningMode}
             />
           ) : (
             <RankGuess 
               key={currentPopulationCountry.country} 
               country={currentPopulationCountry} 
-              onGuess={handlePopulationGuess} 
+              onGuess={handlePopulationGuess}
+              learningMode={learningMode}
             />
           )}
           

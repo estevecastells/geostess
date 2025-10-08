@@ -1,0 +1,215 @@
+import { useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Country } from "@/data/countries";
+
+interface FlagGuessProps {
+  country: Country;
+  onGuess: (points: number, isCorrect: boolean) => void;
+  learningMode?: boolean;
+}
+
+// Country name to flag emoji mapping
+const getCountryFlag = (countryName: string): string => {
+  const flagMap: Record<string, string> = {
+    "United States": "🇺🇸", "Canada": "🇨🇦", "Mexico": "🇲🇽", "Guatemala": "🇬🇹",
+    "Honduras": "🇭🇳", "Nicaragua": "🇳🇮", "El Salvador": "🇸🇻", "Costa Rica": "🇨🇷",
+    "Panama": "🇵🇦", "Belize": "🇧🇿", "Cuba": "🇨🇺", "Jamaica": "🇯🇲",
+    "Dominican Republic": "🇩🇴", "Haiti": "🇭🇹", "Puerto Rico": "🇵🇷",
+    "Trinidad and Tobago": "🇹🇹", "Bahamas": "🇧🇸", "Barbados": "🇧🇧",
+    "Brazil": "🇧🇷", "Argentina": "🇦🇷", "Chile": "🇨🇱", "Colombia": "🇨🇴",
+    "Peru": "🇵🇪", "Venezuela": "🇻🇪", "Ecuador": "🇪🇨", "Bolivia": "🇧🇴",
+    "Paraguay": "🇵🇾", "Uruguay": "🇺🇾", "Guyana": "🇬🇾", "Suriname": "🇸🇷",
+    "French Guiana": "🇬🇫", "United Kingdom": "🇬🇧", "France": "🇫🇷",
+    "Germany": "🇩🇪", "Italy": "🇮🇹", "Spain": "🇪🇸", "Portugal": "🇵🇹",
+    "Netherlands": "🇳🇱", "Belgium": "🇧🇪", "Switzerland": "🇨🇭", "Austria": "🇦🇹",
+    "Ireland": "🇮🇪", "Luxembourg": "🇱🇺", "Monaco": "🇲🇨", "Sweden": "🇸🇪",
+    "Norway": "🇳🇴", "Finland": "🇫🇮", "Denmark": "🇩🇰", "Iceland": "🇮🇸",
+    "Estonia": "🇪🇪", "Latvia": "🇱🇻", "Lithuania": "🇱🇹", "Poland": "🇵🇱",
+    "Czech Republic": "🇨🇿", "Slovakia": "🇸🇰", "Hungary": "🇭🇺", "Romania": "🇷🇴",
+    "Bulgaria": "🇧🇬", "Ukraine": "🇺🇦", "Belarus": "🇧🇾", "Moldova": "🇲🇩",
+    "Russia": "🇷🇺", "Greece": "🇬🇷", "Albania": "🇦🇱", "North Macedonia": "🇲🇰",
+    "Serbia": "🇷🇸", "Croatia": "🇭🇷", "Bosnia and Herzegovina": "🇧🇦",
+    "Slovenia": "🇸🇮", "Montenegro": "🇲🇪", "Kosovo": "🇽🇰", "Cyprus": "🇨🇾",
+    "Malta": "🇲🇹", "Turkey": "🇹🇷", "Iran": "🇮🇷", "Iraq": "🇮🇶",
+    "Saudi Arabia": "🇸🇦", "Israel": "🇮🇱", "Jordan": "🇯🇴", "Lebanon": "🇱🇧",
+    "Syria": "🇸🇾", "Yemen": "🇾🇪", "Oman": "🇴🇲", "United Arab Emirates": "🇦🇪",
+    "Qatar": "🇶🇦", "Kuwait": "🇰🇼", "Bahrain": "🇧🇭", "Palestine": "🇵🇸",
+    "Armenia": "🇦🇲", "Azerbaijan": "🇦🇿", "Georgia": "🇬🇪", "Afghanistan": "🇦🇫",
+    "Kazakhstan": "🇰🇿", "Uzbekistan": "🇺🇿", "Turkmenistan": "🇹🇲",
+    "Tajikistan": "🇹🇯", "Kyrgyzstan": "🇰🇬", "China": "🇨🇳", "Japan": "🇯🇵",
+    "South Korea": "🇰🇷", "North Korea": "🇰🇵", "Mongolia": "🇲🇳", "Taiwan": "🇹🇼",
+    "Hong Kong": "🇭🇰", "Macau": "🇲🇴", "India": "🇮🇳", "Pakistan": "🇵🇰",
+    "Bangladesh": "🇧🇩", "Nepal": "🇳🇵", "Sri Lanka": "🇱🇰", "Bhutan": "🇧🇹",
+    "Maldives": "🇲🇻", "Indonesia": "🇮🇩", "Thailand": "🇹🇭", "Vietnam": "🇻🇳",
+    "Philippines": "🇵🇭", "Malaysia": "🇲🇾", "Singapore": "🇸🇬", "Myanmar": "🇲🇲",
+    "Cambodia": "🇰🇭", "Laos": "🇱🇦", "Brunei": "🇧🇳", "East Timor": "🇹🇱",
+    "Australia": "🇦🇺", "New Zealand": "🇳🇿", "Papua New Guinea": "🇵🇬",
+    "Fiji": "🇫🇯", "Solomon Islands": "🇸🇧", "Vanuatu": "🇻🇺", "Samoa": "🇼🇸",
+    "Tonga": "🇹🇴", "Palau": "🇵🇼", "Micronesia": "🇫🇲", "Egypt": "🇪🇬",
+    "Morocco": "🇲🇦", "Algeria": "🇩🇿", "Tunisia": "🇹🇳", "Libya": "🇱🇾",
+    "Sudan": "🇸🇩", "South Sudan": "🇸🇸", "Mauritania": "🇲🇷",
+    "Western Sahara": "🇪🇭", "Nigeria": "🇳🇬", "Ghana": "🇬🇭", "Senegal": "🇸🇳",
+    "Cameroon": "🇨🇲", "Ivory Coast": "🇨🇮", "Mali": "🇲🇱", "Burkina Faso": "🇧🇫",
+    "Niger": "🇳🇪", "Guinea": "🇬🇳", "Benin": "🇧🇯", "Togo": "🇹🇬",
+    "Sierra Leone": "🇸🇱", "Liberia": "🇱🇷", "The Gambia": "🇬🇲",
+    "Guinea-Bissau": "🇬🇼", "Cape Verde": "🇨🇻", "Kenya": "🇰🇪", "Ethiopia": "🇪🇹",
+    "Tanzania": "🇹🇿", "Uganda": "🇺🇬", "Somalia": "🇸🇴", "Eritrea": "🇪🇷",
+    "Djibouti": "🇩🇯", "Rwanda": "🇷🇼", "Burundi": "🇧🇮", "Seychelles": "🇸🇨",
+    "Mauritius": "🇲🇺", "Comoros": "🇰🇲",
+    "Democratic Republic of the Congo": "🇨🇩", "Republic of the Congo": "🇨🇬",
+    "Central African Republic": "🇨🇫", "Chad": "🇹🇩", "Gabon": "🇬🇦",
+    "Equatorial Guinea": "🇬🇶", "São Tomé and Príncipe": "🇸🇹",
+    "South Africa": "🇿🇦", "Zimbabwe": "🇿🇼", "Mozambique": "🇲🇿", "Angola": "🇦🇴",
+    "Madagascar": "🇲🇬", "Zambia": "🇿🇲", "Namibia": "🇳🇦", "Botswana": "🇧🇼",
+    "Malawi": "🇲🇼", "Lesotho": "🇱🇸", "Eswatini": "🇸🇿", "Greenland": "🇬🇱",
+    "Liechtenstein": "🇱🇮", "San Marino": "🇸🇲", "Vatican City": "🇻🇦",
+    "Andorra": "🇦🇩", "Saint Lucia": "🇱🇨", "Saint Vincent and the Grenadines": "🇻🇨",
+    "Grenada": "🇬🇩", "Antigua and Barbuda": "🇦🇬", "Dominica": "🇩🇲",
+    "Saint Kitts and Nevis": "🇰🇳", "Marshall Islands": "🇲🇭", "Kiribati": "🇰🇮",
+    "Tuvalu": "🇹🇻", "Nauru": "🇳🇷", "Timor-Leste": "🇹🇱",
+  };
+  return flagMap[countryName] || "🏴";
+};
+
+export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessProps) => {
+  const [guess, setGuess] = useState("");
+  const [showHint, setShowHint] = useState(false);
+  const [hasGuessed, setHasGuessed] = useState(false);
+  const [isCorrect, setIsCorrect] = useState(false);
+
+  const flag = getCountryFlag(country.name);
+
+  const normalizeString = (str: string): string => {
+    return str.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+  };
+
+  const handleSubmit = () => {
+    if (!guess.trim() || hasGuessed) return;
+
+    const normalizedGuess = normalizeString(guess);
+    const normalizedAnswer = normalizeString(country.name);
+    const correct = normalizedGuess === normalizedAnswer;
+    
+    setIsCorrect(correct);
+    setHasGuessed(true);
+
+    // Calculate points based on accuracy and hints used
+    let points = 0;
+    if (correct) {
+      if (learningMode) {
+        points = 500; // Fixed points in learning mode
+      } else {
+        points = showHint ? 500 : 1000; // Half points if hint was used
+      }
+    }
+
+    onGuess(points, correct);
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      handleSubmit();
+    }
+  };
+
+  const getHint = (): string => {
+    const name = country.name;
+    const words = name.split(' ');
+    if (words.length > 1) {
+      return `${words[0][0]}${'.'.repeat(words[0].length - 1)} (${words.length} words)`;
+    }
+    return `${name[0]}${'.'.repeat(name.length - 1)} (${name.length} letters)`;
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4 overflow-y-auto py-24">
+      <Card className="w-full max-w-2xl p-6 md:p-8 shadow-[var(--shadow-game)] my-auto">
+        <div className="space-y-6">
+          {learningMode && (
+            <div className="bg-accent/20 border border-accent rounded-lg p-3 text-center">
+              <p className="text-sm font-medium text-accent-foreground">
+                🎓 Learning Mode - Take your time!
+              </p>
+            </div>
+          )}
+
+          <div className="text-center space-y-4">
+            <h2 className="text-2xl font-bold">Which country's flag is this?</h2>
+            
+            <div className="py-8 bg-muted/30 rounded-lg">
+              <div className="text-[120px] leading-none select-none">
+                {flag}
+              </div>
+            </div>
+
+            {!hasGuessed && (
+              <div className="space-y-4">
+                <Input
+                  type="text"
+                  value={guess}
+                  onChange={(e) => setGuess(e.target.value)}
+                  onKeyPress={handleKeyPress}
+                  placeholder="Type country name..."
+                  className="text-lg h-14 text-center"
+                  autoFocus
+                  disabled={hasGuessed}
+                />
+
+                <div className="flex gap-3">
+                  <Button
+                    variant="outline"
+                    onClick={() => setShowHint(true)}
+                    disabled={showHint || hasGuessed}
+                    className="flex-1"
+                  >
+                    💡 Show Hint {!learningMode && "(-50% points)"}
+                  </Button>
+                  <Button
+                    onClick={handleSubmit}
+                    disabled={!guess.trim() || hasGuessed}
+                    className="flex-1 h-14 bg-gradient-to-r from-primary to-secondary"
+                  >
+                    Submit Answer
+                  </Button>
+                </div>
+
+                {showHint && (
+                  <div className="bg-primary/10 border border-primary/30 rounded-lg p-3">
+                    <p className="text-sm font-medium">Hint: {getHint()}</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {hasGuessed && (
+              <div className="space-y-4">
+                <div className={`text-6xl ${isCorrect ? 'text-green-500' : 'text-red-500'}`}>
+                  {isCorrect ? '✓' : '✗'}
+                </div>
+                <div className="space-y-2">
+                  <p className={`text-2xl font-bold ${isCorrect ? 'text-green-500' : 'text-red-500'}`}>
+                    {isCorrect ? 'Correct!' : 'Incorrect!'}
+                  </p>
+                  {!isCorrect && (
+                    <p className="text-lg">
+                      The correct answer was: <span className="font-bold text-primary">{country.name}</span>
+                    </p>
+                  )}
+                  {learningMode && (
+                    <div className="bg-muted/50 rounded-lg p-4 mt-4 text-left">
+                      <p className="text-sm text-muted-foreground">
+                        <strong>Location:</strong> {country.lat.toFixed(2)}°N, {country.lng.toFixed(2)}°E
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+};

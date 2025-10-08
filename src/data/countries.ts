@@ -2,6 +2,7 @@ export interface Country {
   name: string;
   lat: number;
   lng: number;
+  flag?: string;
 }
 
 export const countries: Country[] = [
@@ -228,4 +229,22 @@ export const countries: Country[] = [
   { name: "Malawi", lat: -13.2543, lng: 34.3015 },
   { name: "Lesotho", lat: -29.6100, lng: 28.2336 },
   { name: "Eswatini", lat: -26.5225, lng: 31.4659 },
+  
+  // Missing territories and smaller nations
+  { name: "Greenland", lat: 71.7069, lng: -42.6043 },
+  { name: "Liechtenstein", lat: 47.1660, lng: 9.5554 },
+  { name: "San Marino", lat: 43.9424, lng: 12.4578 },
+  { name: "Vatican City", lat: 41.9029, lng: 12.4534 },
+  { name: "Andorra", lat: 42.5063, lng: 1.5218 },
+  { name: "Saint Lucia", lat: 13.9094, lng: -60.9789 },
+  { name: "Saint Vincent and the Grenadines", lat: 13.2528, lng: -61.1971 },
+  { name: "Grenada", lat: 12.1165, lng: -61.6790 },
+  { name: "Antigua and Barbuda", lat: 17.0608, lng: -61.7964 },
+  { name: "Dominica", lat: 15.4150, lng: -61.3710 },
+  { name: "Saint Kitts and Nevis", lat: 17.3578, lng: -62.7830 },
+  { name: "Marshall Islands", lat: 7.1315, lng: 171.1845 },
+  { name: "Kiribati", lat: -3.3704, lng: -168.7340 },
+  { name: "Tuvalu", lat: -7.1095, lng: 177.6493 },
+  { name: "Nauru", lat: -0.5228, lng: 166.9315 },
+  { name: "Timor-Leste", lat: -8.8742, lng: 125.7275 },
 ];

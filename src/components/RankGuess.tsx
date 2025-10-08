@@ -8,9 +8,10 @@ import { PopulationData, formatPopulation } from "@/data/population";
 interface RankGuessProps {
   country: PopulationData;
   onGuess: (score: number) => void;
+  learningMode?: boolean;
 }
 
-export const RankGuess = ({ country, onGuess }: RankGuessProps) => {
+export const RankGuess = ({ country, onGuess, learningMode = false }: RankGuessProps) => {
   const [guess, setGuess] = useState<string>("");
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState<number | null>(null);
@@ -43,6 +44,14 @@ export const RankGuess = ({ country, onGuess }: RankGuessProps) => {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4 overflow-y-auto py-24">
       <Card className="w-full max-w-2xl p-6 md:p-8 shadow-[var(--shadow-game)] my-auto">
         <div className="space-y-4 md:space-y-6">
+          {learningMode && (
+            <div className="bg-accent/20 border border-accent rounded-lg p-3 text-center">
+              <p className="text-sm font-medium text-accent-foreground">
+                🎓 Learning Mode - Take your time and learn!
+              </p>
+            </div>
+          )}
+
           {/* Header */}
           <div className="text-center space-y-3 md:space-y-4">
             <div className="flex justify-center">

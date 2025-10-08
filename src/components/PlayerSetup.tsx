@@ -10,7 +10,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { GameMode } from "@/data/locations";
 
 interface PlayerSetupProps {
-  onStartGame: (players: { name: string }[], totalTurns: number, mode: GameMode, radiusMultiplier: number, hideCountryName: boolean) => void;
+  onStartGame: (players: { name: string }[], totalTurns: number, mode: GameMode, radiusMultiplier: number, hideCountryName: boolean, learningMode: boolean) => void;
 }
 
 export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
@@ -21,6 +21,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   const [gameMode, setGameMode] = useState<GameMode>("countries");
   const [radiusMultiplier, setRadiusMultiplier] = useState<number>(1);
   const [hideCountryName, setHideCountryName] = useState<boolean>(false);
+  const [learningMode, setLearningMode] = useState<boolean>(false);
   const [showSeoContent, setShowSeoContent] = useState<boolean>(false);
   const seoContentRef = useRef<HTMLElement>(null);
   const heroRef = useRef<HTMLElement>(null);
@@ -90,7 +91,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
     // Save player names to localStorage for future games
     localStorage.setItem('geostess-player-names', JSON.stringify(playerNames.map(n => n.trim())));
     
-    onStartGame(players, turns, gameMode, radiusMultiplier, hideCountryName);
+    onStartGame(players, turns, gameMode, radiusMultiplier, hideCountryName, learningMode);
   };
 
   const handleToggleSeoContent = () => {
@@ -275,8 +276,34 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                       <div className="text-sm text-muted-foreground">Guess country population rankings</div>
                     </Label>
                   </div>
+                  
+                  <div className={`flex items-center space-x-3 border-2 rounded-lg p-4 cursor-pointer transition-all ${gameMode === 'flags' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
+                       onClick={() => setGameMode('flags')}>
+                    <RadioGroupItem value="flags" id="flags" />
+                    <Label htmlFor="flags" className="flex-1 cursor-pointer">
+                      <div className="font-semibold text-lg">Flag Recognition</div>
+                      <div className="text-sm text-muted-foreground">Identify countries by their flags</div>
+                    </Label>
+                  </div>
                 </div>
               </RadioGroup>
+
+              {/* Learning Mode Toggle - available for all game modes */}
+              <div className="flex items-center justify-between p-4 border-2 border-accent/30 rounded-lg bg-accent/10">
+                <div className="flex-1">
+                  <Label htmlFor="learning-mode" className="text-sm font-medium cursor-pointer">
+                    🎓 Learning Mode
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Practice with hints, no time pressure, and educational feedback
+                  </p>
+                </div>
+                <Switch
+                  id="learning-mode"
+                  checked={learningMode}
+                  onCheckedChange={setLearningMode}
+                />
+              </div>
 
               {gameMode === 'cities' && (
                 <div className="space-y-4 pt-2">
