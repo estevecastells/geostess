@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -471,6 +472,11 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                     🎓 <strong>Learning Mode:</strong> Practice with hints & feedback
                   </li>
                 </ul>
+                <Link to="/statistics" className="block w-full mt-4">
+                  <Button variant="outline" className="w-full">
+                    📊 View Statistics
+                  </Button>
+                </Link>
               </div>
             </div>
           </Card>
