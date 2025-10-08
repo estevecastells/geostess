@@ -18,6 +18,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   const [totalTurns, setTotalTurns] = useState<string>("10");
   const [gameMode, setGameMode] = useState<GameMode>("countries");
   const [radiusMultiplier, setRadiusMultiplier] = useState<number>(1);
+  const [showSeoContent, setShowSeoContent] = useState<boolean>(false);
 
   const handleCountSubmit = () => {
     const count = parseInt(playerCount);
@@ -359,9 +360,13 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
           </Card>
           
           {/* Scroll Down Arrow */}
-          <div className="mt-12 animate-bounce">
+          <button 
+            onClick={() => setShowSeoContent(!showSeoContent)}
+            className="mt-12 animate-bounce hover:scale-110 transition-transform focus:outline-none"
+            aria-label="Show more information"
+          >
             <svg 
-              className="w-8 h-8 text-white/70" 
+              className={`w-8 h-8 text-white/70 transition-transform ${showSeoContent ? 'rotate-180' : ''}`}
               fill="none" 
               strokeLinecap="round" 
               strokeLinejoin="round" 
@@ -371,11 +376,12 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
             >
               <path d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
             </svg>
-          </div>
+          </button>
         </section>
 
         {/* SEO Content Section */}
-        <section className="max-w-4xl mx-auto py-16 space-y-12">
+        {showSeoContent && (
+          <section className="max-w-4xl mx-auto py-16 space-y-12 animate-fade-in">
           <article className="bg-card/80 backdrop-blur rounded-lg p-8 shadow-lg">
             <h2 className="text-3xl font-bold mb-4 text-foreground">
               Master World Geography with GeoStess
@@ -478,7 +484,8 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               </li>
             </ul>
           </article>
-        </section>
+          </section>
+        )}
       </main>
     </div>
   );
