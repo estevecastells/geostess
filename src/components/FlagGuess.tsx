@@ -169,14 +169,14 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
                     variant="outline"
                     onClick={() => setShowHint(true)}
                     disabled={showHint || hasGuessed}
-                    className="h-14"
+                    className="h-14 w-full"
                   >
                     💡 Show Hint {!learningMode && "(-50% points)"}
                   </Button>
                   <Button
                     onClick={handleSubmit}
                     disabled={!guess.trim() || hasGuessed}
-                    className="h-14 bg-gradient-to-r from-primary to-secondary"
+                    className="h-14 w-full bg-gradient-to-r from-primary to-secondary"
                   >
                     Submit Answer
                   </Button>
