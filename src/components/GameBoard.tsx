@@ -225,7 +225,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
             <div className="text-2xl font-bold text-primary">{currentTurn} / {totalTurns}</div>
           </div>
           <h1 className="text-2xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-            GeoGuess
+            GeoStess
           </h1>
           {currentLocation && (
             <div className="text-lg">

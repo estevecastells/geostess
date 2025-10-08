@@ -250,7 +250,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
         <div className="text-center space-y-6">
           <div className="space-y-2">
             <h1 className="text-5xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-              GeoGuess
+              GeoStess
             </h1>
             <p className="text-muted-foreground text-lg">
               Compete to find countries on the map!
