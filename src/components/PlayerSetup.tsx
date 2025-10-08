@@ -112,7 +112,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
           "name": "What game modes are available in GeoStess?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "GeoStess offers two exciting game modes: Countries mode where you locate countries on the world map, and Cities mode where you find major cities around the globe. Cities mode includes adjustable difficulty settings."
+            "text": "GeoStess offers four exciting game modes: Countries mode where you locate countries on the world map, Cities mode where you find major cities with adjustable difficulty, Population Guess where you estimate country populations, and Population Rank where you guess countries' global population rankings."
           }
         }
       ]
@@ -339,21 +339,24 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
       <main className="container mx-auto px-4 py-8">
         {/* Hero Section - Centered */}
         <section ref={heroRef} className="flex flex-col items-center justify-center min-h-screen">
-          <Card className="w-full max-w-md p-8 shadow-[var(--shadow-game)]">
-            <div className="text-center space-y-6">
-              <div className="space-y-2">
-                <h1 className="text-5xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          <Card className="w-full max-w-md p-10 shadow-[var(--shadow-game)] border-2 border-primary/20">
+            <div className="text-center space-y-8">
+              <div className="space-y-3">
+                <h1 className="text-6xl font-bold bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent animate-fade-in">
                   GeoStess
                 </h1>
-                <p className="text-muted-foreground text-lg">
-                  Test your geography skills on an interactive world map!
+                <p className="text-muted-foreground text-xl font-medium">
+                  Challenge your geography knowledge!
+                </p>
+                <p className="text-sm text-muted-foreground/80">
+                  Locate places on the map or test your population expertise
                 </p>
               </div>
 
-              <div className="space-y-4 pt-4">
+              <div className="space-y-4 pt-2">
                 <div className="space-y-2">
-                  <label htmlFor="players" className="text-sm font-medium">
-                    How many players?
+                  <label htmlFor="players" className="text-sm font-medium text-foreground">
+                    Number of Players
                   </label>
                   <Input
                     id="players"
@@ -362,30 +365,34 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                     max="10"
                     value={playerCount}
                     onChange={(e) => setPlayerCount(e.target.value)}
-                    className="text-center text-2xl font-bold h-14"
+                    className="text-center text-3xl font-bold h-16 border-2 border-primary/30 focus:border-primary"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Between 1 and 10 players
+                    1-10 players
                   </p>
                 </div>
 
-                <Button
-                  onClick={handleCountSubmit}
-                  size="lg"
-                  className="w-full h-14 text-lg font-semibold bg-gradient-to-r from-primary to-secondary hover:opacity-90 transition-opacity shadow-[var(--shadow-game)]"
-                >
-                  Next: Select Mode
-                </Button>
+                <div className="pt-2 space-y-2">
+                  <Button
+                    onClick={handleCountSubmit}
+                    size="lg"
+                    className="w-full h-16 text-xl font-bold bg-gradient-to-r from-primary to-secondary hover:opacity-90 transition-all hover:scale-[1.02] shadow-[var(--shadow-game)]"
+                  >
+                    Start Playing
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    Next: Select mode
+                  </p>
+                </div>
               </div>
 
-              <div className="pt-4 space-y-2 text-sm text-muted-foreground">
-                <p className="font-medium">How to play:</p>
-                <ul className="text-left space-y-1">
-                  <li>• Choose between countries or cities mode</li>
-                  <li>• Take turns guessing locations</li>
-                  <li>• Double-click on the map to place your guess</li>
-                  <li>• Closer guesses earn more points</li>
-                  <li>• Highest score wins!</li>
+              <div className="pt-2 space-y-2 text-sm text-muted-foreground border-t border-border pt-6">
+                <p className="font-semibold text-foreground">Quick Guide:</p>
+                <ul className="text-left space-y-1.5 text-xs">
+                  <li>🗺️ Find countries & cities on the world map</li>
+                  <li>📊 Guess populations & world rankings</li>
+                  <li>🎯 Earn points for accurate guesses</li>
+                  <li>🏆 Compete with friends or play solo</li>
                 </ul>
               </div>
             </div>
@@ -419,11 +426,17 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               Master World Geography with GeoStess
             </h2>
             <p className="text-muted-foreground mb-4">
-              GeoStess is the ultimate free online geography quiz game that challenges your knowledge of world locations. Whether you are a geography enthusiast, student, or teacher, our interactive map game provides an engaging way to learn and test your skills.
+              GeoStess is the ultimate free online geography quiz game that challenges your knowledge of world locations. Whether you are a geography enthusiast, student, or teacher, our interactive game provides multiple engaging ways to learn and test your skills.
             </p>
-            <p className="text-muted-foreground">
-              Play solo or compete with up to 10 friends in this educational geography challenge. Choose from countries mode featuring over 230 nations and territories, or cities mode with major metropolitan areas from every continent.
+            <p className="text-muted-foreground mb-4">
+              Play solo or compete with up to 10 friends in this educational geography challenge. Choose from four exciting game modes:
             </p>
+            <ul className="space-y-2 text-muted-foreground ml-4">
+              <li><strong>🗺️ Countries:</strong> Locate over 230 countries and territories on the world map</li>
+              <li><strong>🏙️ Cities:</strong> Find major metropolitan areas from every continent with adjustable difficulty</li>
+              <li><strong>📊 Population Guess:</strong> Test your knowledge by estimating country populations</li>
+              <li><strong>🏆 Population Rank:</strong> Challenge yourself to guess where countries rank in global population</li>
+            </ul>
           </article>
 
           {/* FAQ Section */}
@@ -464,7 +477,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               <div>
                 <h3 className="text-xl font-semibold mb-2 text-foreground">What game modes are available in GeoStess?</h3>
                 <p className="text-muted-foreground">
-                  GeoStess offers two exciting game modes: Countries mode where you locate countries on the world map, and Cities mode where you find major cities around the globe. Cities mode includes adjustable difficulty settings.
+                  GeoStess offers four exciting game modes: <strong>Countries</strong> mode where you locate countries on the world map, <strong>Cities</strong> mode where you find major cities around the globe with adjustable difficulty, <strong>Population Guess</strong> where you estimate country populations, and <strong>Population Rank</strong> where you guess where countries rank globally by population.
                 </p>
               </div>
 
@@ -504,7 +517,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-primary font-bold">✓</span>
-                <span><strong>Two Game Modes:</strong> Countries and cities for varied challenges</span>
+                <span><strong>Four Game Modes:</strong> Map-based and population challenges for varied gameplay</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-primary font-bold">✓</span>
