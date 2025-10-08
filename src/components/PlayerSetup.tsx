@@ -396,7 +396,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                   <Button
                     onClick={handleCountSubmit}
                     size="lg"
-                    className="w-full h-16 text-xl font-bold bg-gradient-to-r from-primary to-secondary hover:opacity-90 transition-all hover:scale-[1.02] shadow-[var(--shadow-game)]"
+                    className="w-full h-16 text-xl font-bold bg-gradient-to-r from-accent via-primary to-secondary via-accent bg-[length:300%_300%] animate-gradient-shift hover:opacity-90 transition-all hover:scale-[1.02] shadow-lg"
                   >
                     Start Playing
                   </Button>

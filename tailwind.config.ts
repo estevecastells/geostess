@@ -98,11 +98,20 @@ export default {
           },
         },
         "gradient-shift": {
-          "0%, 100%": {
+          "0%": {
             backgroundPosition: "0% 50%",
           },
-          "50%": {
+          "25%": {
             backgroundPosition: "100% 50%",
+          },
+          "50%": {
+            backgroundPosition: "50% 100%",
+          },
+          "75%": {
+            backgroundPosition: "100% 0%",
+          },
+          "100%": {
+            backgroundPosition: "0% 50%",
           },
         },
       },
