@@ -151,6 +151,14 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
             "@type": "Answer",
             "text": "GeoStess offers four exciting game modes: Countries mode where you locate countries on the world map, Cities mode where you find major cities with adjustable difficulty, Population Guess where you estimate country populations, and Population Rank where you guess countries' global population rankings."
           }
+        },
+        {
+          "@type": "Question",
+          "name": "Who created GeoStess?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "GeoStess was created by Jessie and Esteve (Stess for short), two data enthusiasts passionate about geography and interactive learning. They built this game to make learning geography fun and engaging for everyone."
+          }
         }
       ]
     });
@@ -533,6 +541,13 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                 <h3 className="text-xl font-semibold mb-2 text-foreground">What game modes are available in GeoStess?</h3>
                 <p className="text-muted-foreground">
                   GeoStess offers four exciting game modes: <strong>Countries</strong> mode where you locate countries on the world map, <strong>Cities</strong> mode where you find major cities around the globe with adjustable difficulty, <strong>Population Guess</strong> where you estimate country populations, and <strong>Population Rank</strong> where you guess where countries rank globally by population.
+                </p>
+              </div>
+
+              <div>
+                <h3 className="text-xl font-semibold mb-2 text-foreground">Who created GeoStess?</h3>
+                <p className="text-muted-foreground">
+                  GeoStess was created by <strong>Jessie and Esteve</strong> (Stess for short), two data enthusiasts passionate about geography and interactive learning. They built this game to make learning geography fun and engaging for everyone.
                 </p>
               </div>
 
