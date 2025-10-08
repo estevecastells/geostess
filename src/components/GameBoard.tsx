@@ -336,7 +336,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
   return (
     <div className="h-screen flex flex-col bg-map-bg">
       <div className="flex items-center justify-between p-4 bg-card/95 backdrop-blur shadow-md">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 flex-1">
           <div className="px-4 py-2 bg-primary/10 rounded-lg border border-primary/30">
             <div className="text-xs text-muted-foreground font-medium">Turn</div>
             <div className="text-2xl font-bold text-primary">{currentTurn} / {totalTurns}</div>
@@ -344,13 +344,15 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           <h1 className="text-2xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
             GeoStess
           </h1>
-          {currentLocation && (
-            <div className="text-lg">
-              Find: <span className="font-bold text-primary">{currentLocation.displayName}</span>
-            </div>
-          )}
         </div>
-        <div className="flex items-center gap-4">
+        
+        {currentLocation && (
+          <div className="absolute left-1/2 -translate-x-1/2 text-lg">
+            Find: <span className="font-bold text-primary">{currentLocation.displayName}</span>
+          </div>
+        )}
+        
+        <div className="flex items-center gap-4 flex-1 justify-end">
           <TurnIndicator
             currentPlayer={players[currentPlayerIndex]}
             totalPlayers={players.length}
