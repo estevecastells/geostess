@@ -208,6 +208,17 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
   return (
     <div ref={containerRef} className="w-full h-full relative">
+      {/* Distance label - fixed position at bottom */}
+      {lastGuess && showingResult && (
+        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-30">
+          <div className="px-6 py-3 rounded-lg border-2 border-primary bg-card/95 backdrop-blur text-foreground shadow-2xl">
+            <div className="text-center">
+              <div className="text-muted-foreground text-xs font-semibold">Distance</div>
+              <div className="text-primary text-2xl font-extrabold">{Math.round(lastGuess.distance)} km</div>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Instructions */}
       {!showingResult && (
         <div className="absolute top-4 left-4 z-20 bg-card/95 backdrop-blur px-4 py-2 rounded-lg shadow-lg border">
@@ -387,22 +398,6 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
               </foreignObject>
             </g>
 
-            {/* Distance label in the middle */}
-            <foreignObject
-              x={(guessXY[0] + targetXY[0]) / 2 - 75}
-              y={(guessXY[1] + targetXY[1]) / 2 - 30}
-              width={150}
-              height={60}
-            >
-              <div className="flex items-center justify-center">
-                <div className="px-5 py-3 rounded-lg border-3 border-primary bg-card/95 backdrop-blur text-foreground text-sm font-bold shadow-2xl">
-                  <div className="text-center">
-                    <div className="text-muted-foreground text-xs font-semibold">Distance</div>
-                    <div className="text-primary text-xl font-extrabold">{Math.round(lastGuess.distance)} km</div>
-                  </div>
-                </div>
-              </div>
-            </foreignObject>
           </g>
         )}
       </svg>
