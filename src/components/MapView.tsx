@@ -193,15 +193,18 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
     const svg = e.currentTarget;
     let clientX: number, clientY: number;
     
-    if ('touches' in e) {
-      // Touch event
-      if (e.touches.length !== 1) return;
+    if ('changedTouches' in e && e.changedTouches.length > 0) {
+      // Touch event - use changedTouches for touchend
+      clientX = e.changedTouches[0].clientX;
+      clientY = e.changedTouches[0].clientY;
+    } else if ('touches' in e && e.touches.length > 0) {
+      // Touch event - use touches for touchstart/touchmove
       clientX = e.touches[0].clientX;
       clientY = e.touches[0].clientY;
     } else {
       // Mouse event
-      clientX = e.clientX;
-      clientY = e.clientY;
+      clientX = (e as React.MouseEvent).clientX;
+      clientY = (e as React.MouseEvent).clientY;
     }
     
     const pt = svg.createSVGPoint();
@@ -247,11 +250,6 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
     handleMapInteraction(e);
   };
 
-  const handleTap = (e: React.TouchEvent<SVGSVGElement>) => {
-    if (!isMobile) return; // Use double-click on desktop
-    handleMapInteraction(e);
-  };
-
   const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
     e.preventDefault();
     setUserInteracted(true);
@@ -260,7 +258,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
   };
 
   // Touch handling for mobile
-  const [touchStart, setTouchStart] = useState<{ dist: number; center: { x: number; y: number } } | null>(null);
+  const [touchStart, setTouchStart] = useState<{ dist: number; center: { x: number; y: number }; time: number; pos: { x: number; y: number } } | null>(null);
 
   const handleTouchStart = (e: React.TouchEvent<SVGSVGElement>) => {
     if (e.touches.length === 2) {
@@ -271,11 +269,17 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
       );
       const centerX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
       const centerY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-      setTouchStart({ dist, center: { x: centerX, y: centerY } });
+      setTouchStart({ dist, center: { x: centerX, y: centerY }, time: Date.now(), pos: { x: centerX, y: centerY } });
     } else if (e.touches.length === 1) {
-      // Single touch for panning
-      setIsDragging(true);
-      setDragStart({ x: e.touches[0].clientX - pan.x, y: e.touches[0].clientY - pan.y });
+      // Single touch - record starting position and time for tap vs drag detection
+      const touch = e.touches[0];
+      setTouchStart({ 
+        dist: 0, 
+        center: { x: touch.clientX, y: touch.clientY },
+        time: Date.now(),
+        pos: { x: touch.clientX, y: touch.clientY }
+      });
+      setDragStart({ x: touch.clientX - pan.x, y: touch.clientY - pan.y });
     }
   };
 
@@ -290,14 +294,33 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
       );
       const scale = dist / touchStart.dist;
       setZoom(prev => Math.max(1, Math.min(10, prev * scale)));
-      setTouchStart({ dist, center: touchStart.center });
-    } else if (e.touches.length === 1 && isDragging) {
-      // Pan
-      setPan({ x: e.touches[0].clientX - dragStart.x, y: e.touches[0].clientY - dragStart.y });
+      setTouchStart({ ...touchStart, dist });
+    } else if (e.touches.length === 1 && touchStart) {
+      const touch = e.touches[0];
+      const dx = Math.abs(touch.clientX - touchStart.pos.x);
+      const dy = Math.abs(touch.clientY - touchStart.pos.y);
+      
+      // If moved more than 10px, consider it a drag
+      if (dx > 10 || dy > 10) {
+        setIsDragging(true);
+        setPan({ x: touch.clientX - dragStart.x, y: touch.clientY - dragStart.y });
+      }
     }
   };
 
-  const handleTouchEnd = () => {
+  const handleTouchEndMap = (e: React.TouchEvent<SVGSVGElement>) => {
+    if (!touchStart) {
+      setIsDragging(false);
+      return;
+    }
+
+    const touchDuration = Date.now() - touchStart.time;
+    
+    // If it was a quick tap (< 300ms) and didn't move much, treat as a click
+    if (!isDragging && touchDuration < 300 && e.changedTouches.length === 1) {
+      handleMapInteraction(e);
+    }
+    
     setIsDragging(false);
     setTouchStart(null);
   };
@@ -480,10 +503,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
         onMouseLeave={handleMouseUp}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
-        onTouchEnd={(e) => {
-          handleTap(e);
-          handleTouchEnd();
-        }}
+        onTouchEnd={handleTouchEndMap}
         preserveAspectRatio="xMidYMid meet"
       >
         {/* Ocean */}
