@@ -27,6 +27,17 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [userInteracted, setUserInteracted] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  // Detect mobile device
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
 
   // Keyboard navigation support
   useEffect(() => {
@@ -175,12 +186,27 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
   const pathGen = useMemo(() => geoPath(projection), [projection]);
 
-  const handleDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
+  // Handle both double-click and single tap on mobile
+  const handleMapInteraction = (e: React.MouseEvent<SVGSVGElement> | React.TouchEvent<SVGSVGElement>) => {
     if (showingResult) return;
+    
     const svg = e.currentTarget;
+    let clientX: number, clientY: number;
+    
+    if ('touches' in e) {
+      // Touch event
+      if (e.touches.length !== 1) return;
+      clientX = e.touches[0].clientX;
+      clientY = e.touches[0].clientY;
+    } else {
+      // Mouse event
+      clientX = e.clientX;
+      clientY = e.clientY;
+    }
+    
     const pt = svg.createSVGPoint();
-    pt.x = e.clientX;
-    pt.y = e.clientY;
+    pt.x = clientX;
+    pt.y = clientY;
     const ctm = svg.getScreenCTM();
     if (!ctm) return;
     const inv = ctm.inverse();
@@ -216,11 +242,64 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
     onMapClick(lat, normLng, clickedCountryId);
   };
 
+  const handleDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (isMobile) return; // Use tap on mobile
+    handleMapInteraction(e);
+  };
+
+  const handleTap = (e: React.TouchEvent<SVGSVGElement>) => {
+    if (!isMobile) return; // Use double-click on desktop
+    handleMapInteraction(e);
+  };
+
   const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
     e.preventDefault();
     setUserInteracted(true);
     const delta = e.deltaY > 0 ? 0.9 : 1.1;
     setZoom(prev => Math.max(1, Math.min(10, prev * delta)));
+  };
+
+  // Touch handling for mobile
+  const [touchStart, setTouchStart] = useState<{ dist: number; center: { x: number; y: number } } | null>(null);
+
+  const handleTouchStart = (e: React.TouchEvent<SVGSVGElement>) => {
+    if (e.touches.length === 2) {
+      // Pinch to zoom
+      const dist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      const centerX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const centerY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      setTouchStart({ dist, center: { x: centerX, y: centerY } });
+    } else if (e.touches.length === 1) {
+      // Single touch for panning
+      setIsDragging(true);
+      setDragStart({ x: e.touches[0].clientX - pan.x, y: e.touches[0].clientY - pan.y });
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<SVGSVGElement>) => {
+    if (e.touches.length === 2 && touchStart) {
+      // Pinch zoom
+      e.preventDefault();
+      setUserInteracted(true);
+      const dist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      const scale = dist / touchStart.dist;
+      setZoom(prev => Math.max(1, Math.min(10, prev * scale)));
+      setTouchStart({ dist, center: touchStart.center });
+    } else if (e.touches.length === 1 && isDragging) {
+      // Pan
+      setPan({ x: e.touches[0].clientX - dragStart.x, y: e.touches[0].clientY - dragStart.y });
+    }
+  };
+
+  const handleTouchEnd = () => {
+    setIsDragging(false);
+    setTouchStart(null);
   };
 
   const handleMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -282,69 +361,71 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
   return (
     <div ref={containerRef} className="w-full h-full relative">
-      {/* Distance label - fixed position at bottom */}
+      {/* Distance label - responsive positioning */}
       {lastGuess && showingResult && (
-        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-30">
-          <div className="px-6 py-3 rounded-lg border-2 border-primary bg-card/95 backdrop-blur text-foreground shadow-2xl">
+        <div className="absolute bottom-16 md:bottom-24 left-1/2 -translate-x-1/2 z-30">
+          <div className="px-4 md:px-6 py-2 md:py-3 rounded-lg border-2 border-primary bg-card/95 backdrop-blur text-foreground shadow-2xl">
             <div className="text-center">
               <div className="text-muted-foreground text-xs font-semibold">Distance</div>
-              <div className="text-primary text-2xl font-extrabold">{Math.round(lastGuess.distance)} km</div>
+              <div className="text-primary text-xl md:text-2xl font-extrabold">{Math.round(lastGuess.distance)} km</div>
             </div>
           </div>
         </div>
       )}
-      {/* Instructions */}
+      {/* Instructions - mobile-friendly */}
       {!showingResult && (
-        <div className="absolute top-4 left-4 z-20 bg-card/95 backdrop-blur px-4 py-2 rounded-lg shadow-lg border">
-          <p className="text-sm font-medium">Double-click to place your guess</p>
+        <div className="absolute top-2 md:top-4 left-2 md:left-4 z-20 bg-card/95 backdrop-blur px-3 md:px-4 py-1.5 md:py-2 rounded-lg shadow-lg border">
+          <p className="text-xs md:text-sm font-medium">
+            {isMobile ? 'Tap to place your guess' : 'Double-click to place your guess'}
+          </p>
         </div>
       )}
 
-      {/* Zoom Controls */}
-      <div className="absolute top-4 right-4 z-20 flex flex-col gap-2">
+      {/* Zoom Controls - larger on mobile */}
+      <div className="absolute top-2 md:top-4 right-2 md:right-4 z-20 flex flex-col gap-1.5 md:gap-2">
         <Button
           size="icon"
           variant="secondary"
           onClick={handleZoomIn}
-          className="shadow-lg"
+          className="shadow-lg h-10 w-10 md:h-9 md:w-9"
           disabled={zoom >= 10}
         >
-          <ZoomIn className="h-4 w-4" />
+          <ZoomIn className="h-5 w-5 md:h-4 md:w-4" />
         </Button>
         <Button
           size="icon"
           variant="secondary"
           onClick={handleZoomOut}
-          className="shadow-lg"
+          className="shadow-lg h-10 w-10 md:h-9 md:w-9"
           disabled={zoom <= 1}
         >
-          <ZoomOut className="h-4 w-4" />
+          <ZoomOut className="h-5 w-5 md:h-4 md:w-4" />
         </Button>
         {zoom !== 1 && (
           <Button
             size="icon"
             variant="secondary"
             onClick={handleReset}
-            className="shadow-lg"
+            className="shadow-lg h-10 w-10 md:h-9 md:w-9"
           >
-            <Target className="h-4 w-4" />
+            <Target className="h-5 w-5 md:h-4 md:w-4" />
           </Button>
         )}
       </div>
 
-      {/* Arrow Navigation Pad */}
+      {/* Arrow Navigation Pad - larger on mobile */}
       {!showingResult && (
-        <div className="absolute bottom-28 right-4 z-20">
-          <div className="grid grid-cols-3 gap-1 bg-card/95 backdrop-blur p-2 rounded-lg shadow-lg border">
+        <div className="absolute bottom-20 md:bottom-28 right-2 md:right-4 z-20">
+          <div className="grid grid-cols-3 gap-0.5 md:gap-1 bg-card/95 backdrop-blur p-1.5 md:p-2 rounded-lg shadow-lg border">
             {/* Top row */}
             <div></div>
             <Button
               size="icon"
               variant="secondary"
               onClick={() => handlePan('up')}
-              className="h-10 w-10"
+              className="h-11 w-11 md:h-10 md:w-10"
             >
-              <ArrowUp className="h-4 w-4" />
+              <ArrowUp className="h-5 w-5 md:h-4 md:w-4" />
             </Button>
             <div></div>
             {/* Middle row */}
@@ -352,26 +433,26 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
               size="icon"
               variant="secondary"
               onClick={() => handlePan('left')}
-              className="h-10 w-10"
+              className="h-11 w-11 md:h-10 md:w-10"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-5 w-5 md:h-4 md:w-4" />
             </Button>
             <Button
               size="icon"
               variant="secondary"
               onClick={handleReset}
-              className="h-10 w-10"
+              className="h-11 w-11 md:h-10 md:w-10"
               title="Reset view"
             >
-              <Target className="h-3 w-3" />
+              <Target className="h-4 w-4 md:h-3 md:w-3" />
             </Button>
             <Button
               size="icon"
               variant="secondary"
               onClick={() => handlePan('right')}
-              className="h-10 w-10"
+              className="h-11 w-11 md:h-10 md:w-10"
             >
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-5 w-5 md:h-4 md:w-4" />
             </Button>
             {/* Bottom row */}
             <div></div>
@@ -379,9 +460,9 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
               size="icon"
               variant="secondary"
               onClick={() => handlePan('down')}
-              className="h-10 w-10"
+              className="h-11 w-11 md:h-10 md:w-10"
             >
-              <ArrowDown className="h-4 w-4" />
+              <ArrowDown className="h-5 w-5 md:h-4 md:w-4" />
             </Button>
             <div></div>
           </div>
@@ -389,7 +470,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
       )}
 
       <svg
-        className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing"
+        className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing touch-none"
         viewBox={`0 0 ${size.width} ${size.height}`}
         onDoubleClick={handleDoubleClick}
         onWheel={handleWheel}
@@ -397,6 +478,12 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={(e) => {
+          handleTap(e);
+          handleTouchEnd();
+        }}
         preserveAspectRatio="xMidYMid meet"
       >
         {/* Ocean */}

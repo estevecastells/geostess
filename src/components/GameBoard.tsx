@@ -475,20 +475,21 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
   // Original map-based gameplay
   return (
     <div className="h-screen flex flex-col bg-map-bg">
-      <div className="flex items-center justify-between p-4 bg-card/95 backdrop-blur shadow-md">
-        <div className="flex items-center gap-4 flex-1">
-          <div className="px-4 py-2 bg-primary/10 rounded-lg border border-primary/30">
-            <div className="text-xs text-muted-foreground font-medium">Round</div>
-            <div className="text-2xl font-bold text-primary">{currentRound} / {totalTurns}</div>
+      <div className="flex items-center justify-between p-2 md:p-4 bg-card/95 backdrop-blur shadow-md">
+        <div className="flex items-center gap-2 md:gap-4 flex-1">
+          <div className="px-2 md:px-4 py-1 md:py-2 bg-primary/10 rounded-lg border border-primary/30">
+            <div className="text-[10px] md:text-xs text-muted-foreground font-medium">Round</div>
+            <div className="text-lg md:text-2xl font-bold text-primary">{currentRound} / {totalTurns}</div>
           </div>
-          <h1 className="text-2xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          <h1 className="text-base md:text-2xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent hidden sm:block">
             GeoStess
           </h1>
         </div>
         
         {currentLocation && (
-          <div className="absolute left-1/2 -translate-x-1/2 text-lg">
-            Find: <span className="font-bold text-primary">
+          <div className="absolute left-1/2 -translate-x-1/2 text-xs md:text-lg px-2">
+            <span className="hidden md:inline">Find: </span>
+            <span className="font-bold text-primary truncate max-w-[200px] md:max-w-none inline-block">
               {gameMode === "cities" && hideCountryName && 'name' in currentLocation
                 ? currentLocation.name
                 : currentLocation.displayName}
@@ -496,13 +497,14 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           </div>
         )}
         
-        <div className="flex items-center gap-4 flex-1 justify-end">
+        <div className="flex items-center gap-2 md:gap-4 flex-1 justify-end">
           <TurnIndicator
             currentPlayer={players[currentPlayerIndex]}
             totalPlayers={players.length}
           />
-          <Button variant="outline" size="sm" onClick={onRestart}>
-            Restart
+          <Button variant="outline" size="sm" onClick={onRestart} className="h-8 md:h-9 text-xs md:text-sm">
+            <span className="hidden sm:inline">Restart</span>
+            <span className="sm:hidden">↻</span>
           </Button>
         </div>
       </div>
@@ -515,11 +517,11 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
         />
         
         {isShowingResult && lastGuess && (
-          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10">
+          <div className="absolute bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-10">
             <Button
               onClick={handleNextTurn}
               size="lg"
-              className="bg-gradient-to-r from-accent to-primary shadow-[var(--shadow-game)] text-lg px-8"
+              className="bg-gradient-to-r from-accent to-primary shadow-[var(--shadow-game)] text-base md:text-lg px-6 md:px-8 h-12 md:h-auto"
             >
               Next Turn →
             </Button>

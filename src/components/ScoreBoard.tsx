@@ -25,33 +25,33 @@ export const ScoreBoard = ({ players, currentPlayerIndex }: ScoreBoardProps) => 
   ];
 
   return (
-    <div className="bg-card/95 backdrop-blur border-t p-3">
-      <div className="flex items-center justify-center gap-6 flex-wrap">
+    <div className="bg-card/95 backdrop-blur border-t p-2 md:p-3">
+      <div className="flex items-center justify-center gap-2 md:gap-6 flex-wrap">
         {players.map((player, index) => {
           const color = playerColors[index % playerColors.length];
           return (
             <div
               key={player.name}
-              className={`flex items-center gap-3 px-4 py-2 rounded-lg transition-all ${color.bg} border-2 ${color.border} ${
+              className={`flex items-center gap-2 md:gap-3 px-2 md:px-4 py-1.5 md:py-2 rounded-lg transition-all ${color.bg} border-2 ${color.border} ${
                 index === currentPlayerIndex
                   ? "shadow-lg scale-105"
                   : "opacity-70"
               }`}
             >
               <div
-                className={`w-3 h-3 rounded-full ${color.dot} ${
+                className={`w-2 h-2 md:w-3 md:h-3 rounded-full ${color.dot} ${
                   index === currentPlayerIndex ? "animate-pulse" : ""
                 }`}
               />
-              <div className="flex items-baseline gap-2">
-                <span className="font-semibold">{player.name}</span>
-                <span className="text-sm text-muted-foreground">·</span>
-                <span className={`text-lg font-bold ${color.text}`}>{player.score}</span>
-                <span className="text-xs text-muted-foreground">pts</span>
+              <div className="flex items-baseline gap-1 md:gap-2">
+                <span className="font-semibold text-sm md:text-base truncate max-w-[80px] md:max-w-none">{player.name}</span>
+                <span className="text-xs md:text-sm text-muted-foreground hidden sm:inline">·</span>
+                <span className={`text-base md:text-lg font-bold ${color.text}`}>{player.score}</span>
+                <span className="text-[10px] md:text-xs text-muted-foreground">pts</span>
                 {player.lastDistance !== undefined && (
                   <>
-                    <span className="text-sm text-muted-foreground">·</span>
-                    <span className="text-sm text-muted-foreground">
+                    <span className="text-xs md:text-sm text-muted-foreground hidden md:inline">·</span>
+                    <span className="text-xs md:text-sm text-muted-foreground hidden md:inline">
                       {player.lastDistance.toFixed(0)}km
                     </span>
                   </>
