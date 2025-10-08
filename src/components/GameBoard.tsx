@@ -262,7 +262,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
   if (isPopulationMode && currentPopulationCountry && !gameOver) {
     if (!isShowingResult) {
       return (
-        <div className="relative">
+        <div className="relative min-h-screen">
           {gameMode === "population" ? (
             <PopulationGuess 
               key={currentPopulationCountry.country} 
@@ -288,12 +288,17 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
               Restart
             </Button>
           </div>
+
+          {/* ScoreBoard at the bottom */}
+          <div className="fixed bottom-0 left-0 right-0 z-40">
+            <ScoreBoard players={players} currentPlayerIndex={currentPlayerIndex} />
+          </div>
         </div>
       );
     } else {
       // Show next turn button after guess
       return (
-        <div className="relative">
+        <div className="relative min-h-screen">
           {gameMode === "population" ? (
             <PopulationGuess 
               key={currentPopulationCountry.country} 
@@ -308,7 +313,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
             />
           )}
           
-          <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50">
+          <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50">
             <Button
               onClick={handleNextTurn}
               size="lg"
@@ -316,6 +321,11 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
             >
               Next Turn →
             </Button>
+          </div>
+
+          {/* ScoreBoard at the bottom */}
+          <div className="fixed bottom-0 left-0 right-0 z-40">
+            <ScoreBoard players={players} currentPlayerIndex={currentPlayerIndex} />
           </div>
         </div>
       );
