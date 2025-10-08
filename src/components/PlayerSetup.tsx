@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -244,59 +244,227 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
     );
   }
 
+  useEffect(() => {
+    // Add FAQ structured data for SEO
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.text = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is GeoStess?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "GeoStess is a free online geography game where players compete to find countries and cities on an interactive world map. Test your geographical knowledge and compete with friends!"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do you play GeoStess?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "To play GeoStess: 1) Select the number of players (1-10), 2) Choose between countries or cities mode, 3) Set the number of turns, 4) Take turns double-clicking on the map to guess locations. Points are awarded based on accuracy - closer guesses earn more points!"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is GeoStess free to play?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes! GeoStess is completely free to play. No registration, no downloads, and no hidden costs. Just start playing and test your geography knowledge!"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I play GeoStess with friends?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Absolutely! GeoStess supports multiplayer mode with up to 10 players. Perfect for parties, classrooms, or friendly competitions to see who knows geography best!"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What game modes are available in GeoStess?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "GeoStess offers two exciting game modes: Countries mode where you locate countries on the world map, and Cities mode where you find major cities around the globe. Cities mode includes adjustable difficulty settings."
+          }
+        }
+      ]
+    });
+    document.head.appendChild(script);
+
+    return () => {
+      document.head.removeChild(script);
+    };
+  }, []);
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4">
-      <Card className="w-full max-w-md p-8 shadow-[var(--shadow-game)]">
-        <div className="text-center space-y-6">
-          <div className="space-y-2">
-            <h1 className="text-5xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-              GeoStess
-            </h1>
-            <p className="text-muted-foreground text-lg">
-              Compete to find countries on the map!
-            </p>
-          </div>
+    <div className="min-h-screen bg-gradient-to-br from-primary via-secondary to-accent">
+      <main className="container mx-auto px-4 py-8">
+        {/* Hero Section */}
+        <section className="flex flex-col items-center justify-center min-h-[80vh]">
+          <Card className="w-full max-w-md p-8 shadow-[var(--shadow-game)]">
+            <div className="text-center space-y-6">
+              <div className="space-y-2">
+                <h1 className="text-5xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+                  GeoStess
+                </h1>
+                <p className="text-muted-foreground text-lg">
+                  Test your geography skills on an interactive world map!
+                </p>
+              </div>
 
-          <div className="space-y-4 pt-4">
-            <div className="space-y-2">
-              <label htmlFor="players" className="text-sm font-medium">
-                How many players?
-              </label>
-              <Input
-                id="players"
-                type="number"
-                min="1"
-                max="10"
-                value={playerCount}
-                onChange={(e) => setPlayerCount(e.target.value)}
-                className="text-center text-2xl font-bold h-14"
-              />
-              <p className="text-xs text-muted-foreground">
-                Between 1 and 10 players
-              </p>
+              <div className="space-y-4 pt-4">
+                <div className="space-y-2">
+                  <label htmlFor="players" className="text-sm font-medium">
+                    How many players?
+                  </label>
+                  <Input
+                    id="players"
+                    type="number"
+                    min="1"
+                    max="10"
+                    value={playerCount}
+                    onChange={(e) => setPlayerCount(e.target.value)}
+                    className="text-center text-2xl font-bold h-14"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Between 1 and 10 players
+                  </p>
+                </div>
+
+                <Button
+                  onClick={handleCountSubmit}
+                  size="lg"
+                  className="w-full h-14 text-lg font-semibold bg-gradient-to-r from-primary to-secondary hover:opacity-90 transition-opacity shadow-[var(--shadow-game)]"
+                >
+                  Next: Select Mode
+                </Button>
+              </div>
+
+              <div className="pt-4 space-y-2 text-sm text-muted-foreground">
+                <p className="font-medium">How to play:</p>
+                <ul className="text-left space-y-1">
+                  <li>• Choose between countries or cities mode</li>
+                  <li>• Take turns guessing locations</li>
+                  <li>• Double-click on the map to place your guess</li>
+                  <li>• Closer guesses earn more points</li>
+                  <li>• Highest score wins!</li>
+                </ul>
+              </div>
             </div>
+          </Card>
+        </section>
 
-            <Button
-              onClick={handleCountSubmit}
-              size="lg"
-              className="w-full h-14 text-lg font-semibold bg-gradient-to-r from-primary to-secondary hover:opacity-90 transition-opacity shadow-[var(--shadow-game)]"
-            >
-              Next: Select Mode
-            </Button>
-          </div>
+        {/* SEO Content Section */}
+        <section className="max-w-4xl mx-auto mt-16 space-y-12 pb-16">
+          <article className="bg-card/80 backdrop-blur rounded-lg p-8 shadow-lg">
+            <h2 className="text-3xl font-bold mb-4 text-foreground">
+              Master World Geography with GeoStess
+            </h2>
+            <p className="text-muted-foreground mb-4">
+              GeoStess is the ultimate free online geography quiz game that challenges your knowledge of world locations. Whether you are a geography enthusiast, student, or teacher, our interactive map game provides an engaging way to learn and test your skills.
+            </p>
+            <p className="text-muted-foreground">
+              Play solo or compete with up to 10 friends in this educational geography challenge. Choose from countries mode featuring over 230 nations and territories, or cities mode with major metropolitan areas from every continent.
+            </p>
+          </article>
 
-          <div className="pt-4 space-y-2 text-sm text-muted-foreground">
-            <p className="font-medium">How to play:</p>
-            <ul className="text-left space-y-1">
-              <li>• Choose between countries or cities mode</li>
-              <li>• Take turns guessing locations</li>
-              <li>• Double-click on the map to place your guess</li>
-              <li>• Closer guesses earn more points</li>
-              <li>• Highest score wins!</li>
+          {/* FAQ Section */}
+          <article className="bg-card/80 backdrop-blur rounded-lg p-8 shadow-lg">
+            <h2 className="text-3xl font-bold mb-6 text-foreground">
+              Frequently Asked Questions
+            </h2>
+            
+            <div className="space-y-6">
+              <div>
+                <h3 className="text-xl font-semibold mb-2 text-foreground">What is GeoStess?</h3>
+                <p className="text-muted-foreground">
+                  GeoStess is a free online geography game where players compete to find countries and cities on an interactive world map. Test your geographical knowledge and compete with friends!
+                </p>
+              </div>
+
+              <div>
+                <h3 className="text-xl font-semibold mb-2 text-foreground">How do you play GeoStess?</h3>
+                <p className="text-muted-foreground">
+                  To play GeoStess: 1) Select the number of players (1-10), 2) Choose between countries or cities mode, 3) Set the number of turns, 4) Take turns double-clicking on the map to guess locations. Points are awarded based on accuracy - closer guesses earn more points!
+                </p>
+              </div>
+
+              <div>
+                <h3 className="text-xl font-semibold mb-2 text-foreground">Is GeoStess free to play?</h3>
+                <p className="text-muted-foreground">
+                  Yes! GeoStess is completely free to play. No registration, no downloads, and no hidden costs. Just start playing and test your geography knowledge!
+                </p>
+              </div>
+
+              <div>
+                <h3 className="text-xl font-semibold mb-2 text-foreground">Can I play GeoStess with friends?</h3>
+                <p className="text-muted-foreground">
+                  Absolutely! GeoStess supports multiplayer mode with up to 10 players. Perfect for parties, classrooms, or friendly competitions to see who knows geography best!
+                </p>
+              </div>
+
+              <div>
+                <h3 className="text-xl font-semibold mb-2 text-foreground">What game modes are available in GeoStess?</h3>
+                <p className="text-muted-foreground">
+                  GeoStess offers two exciting game modes: Countries mode where you locate countries on the world map, and Cities mode where you find major cities around the globe. Cities mode includes adjustable difficulty settings.
+                </p>
+              </div>
+
+              <div>
+                <h3 className="text-xl font-semibold mb-2 text-foreground">How is scoring calculated?</h3>
+                <p className="text-muted-foreground">
+                  Your score is based on how close your guess is to the actual location. The closer you are, the more points you earn! Distance is measured in kilometers, and perfect guesses within the target radius earn maximum points.
+                </p>
+              </div>
+
+              <div>
+                <h3 className="text-xl font-semibold mb-2 text-foreground">Can GeoStess be used in classrooms?</h3>
+                <p className="text-muted-foreground">
+                  Yes! GeoStess is perfect for educational settings. Teachers can use it to make geography lessons interactive and engaging. The multiplayer mode encourages friendly competition and helps students learn world geography in a fun way.
+                </p>
+              </div>
+            </div>
+          </article>
+
+          {/* Benefits Section */}
+          <article className="bg-card/80 backdrop-blur rounded-lg p-8 shadow-lg">
+            <h2 className="text-3xl font-bold mb-4 text-foreground">
+              Why Play GeoStess?
+            </h2>
+            <ul className="space-y-3 text-muted-foreground">
+              <li className="flex items-start gap-2">
+                <span className="text-primary font-bold">✓</span>
+                <span><strong>Free Forever:</strong> No registration, subscriptions, or hidden fees</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-primary font-bold">✓</span>
+                <span><strong>Educational:</strong> Learn geography while having fun</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-primary font-bold">✓</span>
+                <span><strong>Multiplayer Fun:</strong> Play with friends and family</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-primary font-bold">✓</span>
+                <span><strong>Two Game Modes:</strong> Countries and cities for varied challenges</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-primary font-bold">✓</span>
+                <span><strong>Interactive Learning:</strong> Engaging way to improve world knowledge</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-primary font-bold">✓</span>
+                <span><strong>Classroom Ready:</strong> Perfect for teachers and students</span>
+              </li>
             </ul>
-          </div>
-        </div>
-      </Card>
+          </article>
+        </section>
+      </main>
     </div>
   );
 };
