@@ -10,39 +10,56 @@ interface ScoreBoardProps {
 }
 
 export const ScoreBoard = ({ players, currentPlayerIndex }: ScoreBoardProps) => {
+  // Color palette for players
+  const playerColors = [
+    { bg: "bg-blue-500/20", border: "border-blue-500", dot: "bg-blue-500", text: "text-blue-600" },
+    { bg: "bg-green-500/20", border: "border-green-500", dot: "bg-green-500", text: "text-green-600" },
+    { bg: "bg-purple-500/20", border: "border-purple-500", dot: "bg-purple-500", text: "text-purple-600" },
+    { bg: "bg-orange-500/20", border: "border-orange-500", dot: "bg-orange-500", text: "text-orange-600" },
+    { bg: "bg-pink-500/20", border: "border-pink-500", dot: "bg-pink-500", text: "text-pink-600" },
+    { bg: "bg-teal-500/20", border: "border-teal-500", dot: "bg-teal-500", text: "text-teal-600" },
+    { bg: "bg-red-500/20", border: "border-red-500", dot: "bg-red-500", text: "text-red-600" },
+    { bg: "bg-yellow-500/20", border: "border-yellow-500", dot: "bg-yellow-500", text: "text-yellow-600" },
+    { bg: "bg-indigo-500/20", border: "border-indigo-500", dot: "bg-indigo-500", text: "text-indigo-600" },
+    { bg: "bg-cyan-500/20", border: "border-cyan-500", dot: "bg-cyan-500", text: "text-cyan-600" },
+  ];
+
   return (
     <div className="bg-card/95 backdrop-blur border-t p-3">
       <div className="flex items-center justify-center gap-6 flex-wrap">
-        {players.map((player, index) => (
-          <div
-            key={player.name}
-            className={`flex items-center gap-3 px-4 py-2 rounded-lg transition-all ${
-              index === currentPlayerIndex
-                ? "bg-gradient-to-r from-primary/20 to-secondary/20 border-2 border-primary shadow-lg scale-105"
-                : "bg-muted/50"
-            }`}
-          >
+        {players.map((player, index) => {
+          const color = playerColors[index % playerColors.length];
+          return (
             <div
-              className={`w-3 h-3 rounded-full ${
-                index === currentPlayerIndex ? "bg-primary animate-pulse" : "bg-muted-foreground/30"
+              key={player.name}
+              className={`flex items-center gap-3 px-4 py-2 rounded-lg transition-all ${color.bg} border-2 ${color.border} ${
+                index === currentPlayerIndex
+                  ? "shadow-lg scale-105"
+                  : "opacity-70"
               }`}
-            />
-            <div className="flex items-baseline gap-2">
-              <span className="font-semibold">{player.name}</span>
-              <span className="text-sm text-muted-foreground">·</span>
-              <span className="text-lg font-bold text-primary">{player.score}</span>
-              <span className="text-xs text-muted-foreground">pts</span>
-              {player.lastDistance !== undefined && (
-                <>
-                  <span className="text-sm text-muted-foreground">·</span>
-                  <span className="text-sm text-muted-foreground">
-                    {player.lastDistance.toFixed(0)}km
-                  </span>
-                </>
-              )}
+            >
+              <div
+                className={`w-3 h-3 rounded-full ${color.dot} ${
+                  index === currentPlayerIndex ? "animate-pulse" : ""
+                }`}
+              />
+              <div className="flex items-baseline gap-2">
+                <span className="font-semibold">{player.name}</span>
+                <span className="text-sm text-muted-foreground">·</span>
+                <span className={`text-lg font-bold ${color.text}`}>{player.score}</span>
+                <span className="text-xs text-muted-foreground">pts</span>
+                {player.lastDistance !== undefined && (
+                  <>
+                    <span className="text-sm text-muted-foreground">·</span>
+                    <span className="text-sm text-muted-foreground">
+                      {player.lastDistance.toFixed(0)}km
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

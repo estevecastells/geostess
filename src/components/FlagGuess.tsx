@@ -164,19 +164,19 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
                   disabled={hasGuessed}
                 />
 
-                <div className="flex gap-3">
+                <div className="grid grid-cols-2 gap-3">
                   <Button
                     variant="outline"
                     onClick={() => setShowHint(true)}
                     disabled={showHint || hasGuessed}
-                    className="flex-1"
+                    className="h-14"
                   >
                     💡 Show Hint {!learningMode && "(-50% points)"}
                   </Button>
                   <Button
                     onClick={handleSubmit}
                     disabled={!guess.trim() || hasGuessed}
-                    className="flex-1 h-14 bg-gradient-to-r from-primary to-secondary"
+                    className="h-14 bg-gradient-to-r from-primary to-secondary"
                   >
                     Submit Answer
                   </Button>
