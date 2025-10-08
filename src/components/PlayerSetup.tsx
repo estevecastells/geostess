@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { GameMode } from "@/data/locations";
 
 interface PlayerSetupProps {
@@ -508,63 +509,79 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               Frequently Asked Questions
             </h2>
             
-            <div className="space-y-6">
-              <div>
-                <h3 className="text-xl font-semibold mb-2 text-foreground">What is GeoStess?</h3>
-                <p className="text-muted-foreground">
+            <Accordion type="single" collapsible className="space-y-4">
+              <AccordionItem value="item-1" className="border rounded-lg px-6 bg-card/50">
+                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                  What is GeoStess?
+                </AccordionTrigger>
+                <AccordionContent className="text-muted-foreground pt-2">
                   GeoStess is a free online geography game where players compete to find countries and cities on an interactive world map. Test your geographical knowledge and compete with friends!
-                </p>
-              </div>
+                </AccordionContent>
+              </AccordionItem>
 
-              <div>
-                <h3 className="text-xl font-semibold mb-2 text-foreground">How do you play GeoStess?</h3>
-                <p className="text-muted-foreground">
+              <AccordionItem value="item-2" className="border rounded-lg px-6 bg-card/50">
+                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                  How do you play GeoStess?
+                </AccordionTrigger>
+                <AccordionContent className="text-muted-foreground pt-2">
                   To play GeoStess: 1) Select the number of players (1-10), 2) Choose between countries or cities mode, 3) Set the number of turns, 4) Take turns double-clicking on the map to guess locations. Points are awarded based on accuracy - closer guesses earn more points!
-                </p>
-              </div>
+                </AccordionContent>
+              </AccordionItem>
 
-              <div>
-                <h3 className="text-xl font-semibold mb-2 text-foreground">Is GeoStess free to play?</h3>
-                <p className="text-muted-foreground">
+              <AccordionItem value="item-3" className="border rounded-lg px-6 bg-card/50">
+                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                  Is GeoStess free to play?
+                </AccordionTrigger>
+                <AccordionContent className="text-muted-foreground pt-2">
                   Yes! GeoStess is completely free to play. No registration, no downloads, and no hidden costs. Just start playing and test your geography knowledge!
-                </p>
-              </div>
+                </AccordionContent>
+              </AccordionItem>
 
-              <div>
-                <h3 className="text-xl font-semibold mb-2 text-foreground">Can I play GeoStess with friends?</h3>
-                <p className="text-muted-foreground">
+              <AccordionItem value="item-4" className="border rounded-lg px-6 bg-card/50">
+                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                  Can I play GeoStess with friends?
+                </AccordionTrigger>
+                <AccordionContent className="text-muted-foreground pt-2">
                   Absolutely! GeoStess supports multiplayer mode with up to 10 players. Perfect for parties, classrooms, or friendly competitions to see who knows geography best!
-                </p>
-              </div>
+                </AccordionContent>
+              </AccordionItem>
 
-              <div>
-                <h3 className="text-xl font-semibold mb-2 text-foreground">What game modes are available in GeoStess?</h3>
-                <p className="text-muted-foreground">
+              <AccordionItem value="item-5" className="border rounded-lg px-6 bg-card/50">
+                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                  What game modes are available in GeoStess?
+                </AccordionTrigger>
+                <AccordionContent className="text-muted-foreground pt-2">
                   GeoStess offers four exciting game modes: <strong>Countries</strong> mode where you locate countries on the world map, <strong>Cities</strong> mode where you find major cities around the globe with adjustable difficulty, <strong>Population Guess</strong> where you estimate country populations, and <strong>Population Rank</strong> where you guess where countries rank globally by population.
-                </p>
-              </div>
+                </AccordionContent>
+              </AccordionItem>
 
-              <div>
-                <h3 className="text-xl font-semibold mb-2 text-foreground">Who created GeoStess?</h3>
-                <p className="text-muted-foreground">
+              <AccordionItem value="item-6" className="border rounded-lg px-6 bg-card/50">
+                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                  Who created GeoStess?
+                </AccordionTrigger>
+                <AccordionContent className="text-muted-foreground pt-2">
                   GeoStess was created by <strong>Jessie and Esteve</strong> (Stess for short), two data enthusiasts passionate about geography and interactive learning. They built this game to make learning geography fun and engaging for everyone.
-                </p>
-              </div>
+                </AccordionContent>
+              </AccordionItem>
 
-              <div>
-                <h3 className="text-xl font-semibold mb-2 text-foreground">How is scoring calculated?</h3>
-                <p className="text-muted-foreground">
+              <AccordionItem value="item-7" className="border rounded-lg px-6 bg-card/50">
+                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                  How is scoring calculated?
+                </AccordionTrigger>
+                <AccordionContent className="text-muted-foreground pt-2">
                   Your score is based on how close your guess is to the actual location. The closer you are, the more points you earn! Distance is measured in kilometers, and perfect guesses within the target radius earn maximum points.
-                </p>
-              </div>
+                </AccordionContent>
+              </AccordionItem>
 
-              <div>
-                <h3 className="text-xl font-semibold mb-2 text-foreground">Can GeoStess be used in classrooms?</h3>
-                <p className="text-muted-foreground">
+              <AccordionItem value="item-8" className="border rounded-lg px-6 bg-card/50">
+                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                  Can GeoStess be used in classrooms?
+                </AccordionTrigger>
+                <AccordionContent className="text-muted-foreground pt-2">
                   Yes! GeoStess is perfect for educational settings. Teachers can use it to make geography lessons interactive and engaging. The multiplayer mode encourages friendly competition and helps students learn world geography in a fun way.
-                </p>
-              </div>
-            </div>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
           </article>
 
           {/* Benefits Section */}
