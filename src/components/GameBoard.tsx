@@ -476,33 +476,30 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
   return (
     <div className="h-screen flex flex-col bg-map-bg">
       <div className="flex items-center justify-between p-2 md:p-4 bg-card/95 backdrop-blur shadow-md">
-        <div className="flex items-center gap-2 md:gap-4 flex-1">
+        <div className="flex items-center gap-2 md:gap-4">
           <div className="px-2 md:px-4 py-1 md:py-2 bg-primary/10 rounded-lg border border-primary/30">
             <div className="text-[10px] md:text-xs text-muted-foreground font-medium">Round</div>
             <div className="text-lg md:text-2xl font-bold text-primary">{currentRound} / {totalTurns}</div>
           </div>
-          <h1 className="text-base md:text-2xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent hidden sm:block">
-            GeoStess
-          </h1>
         </div>
         
         {currentLocation && (
-          <div className="absolute left-1/2 -translate-x-1/2 text-xs md:text-lg px-2">
-            <span className="hidden md:inline">Find: </span>
-            <span className="font-bold text-primary truncate max-w-[200px] md:max-w-none inline-block">
+          <div className="flex-1 text-center px-2">
+            <div className="text-[10px] md:text-sm text-muted-foreground hidden md:block">Find:</div>
+            <div className="font-bold text-primary text-xs md:text-lg truncate">
               {gameMode === "cities" && hideCountryName && 'name' in currentLocation
                 ? currentLocation.name
                 : currentLocation.displayName}
-            </span>
+            </div>
           </div>
         )}
         
-        <div className="flex items-center gap-2 md:gap-4 flex-1 justify-end">
-          <TurnIndicator
-            currentPlayer={players[currentPlayerIndex]}
-            totalPlayers={players.length}
-          />
-          <Button variant="outline" size="sm" onClick={onRestart} className="h-8 md:h-9 text-xs md:text-sm">
+        <div className="flex items-center gap-2 md:gap-4">
+          <div className="text-xs md:text-base text-right">
+            <div className="text-[10px] md:text-xs text-muted-foreground hidden md:block">Current Turn:</div>
+            <div className="font-bold text-primary truncate max-w-[80px] md:max-w-none">{players[currentPlayerIndex].name}</div>
+          </div>
+          <Button variant="outline" size="sm" onClick={onRestart} className="h-8 md:h-9 text-xs md:text-sm px-2 md:px-4">
             <span className="hidden sm:inline">Restart</span>
             <span className="sm:hidden">↻</span>
           </Button>

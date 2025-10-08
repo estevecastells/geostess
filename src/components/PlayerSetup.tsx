@@ -241,48 +241,48 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
             <div className="space-y-6 pt-4">
               <RadioGroup value={gameMode} onValueChange={(value) => setGameMode(value as GameMode)}>
                 <div className="space-y-3">
-                  <div className={`flex items-center space-x-3 border-2 rounded-lg p-4 cursor-pointer transition-all ${gameMode === 'countries' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
+                  <div className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === 'countries' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
                        onClick={() => setGameMode('countries')}>
                     <RadioGroupItem value="countries" id="countries" />
                     <Label htmlFor="countries" className="flex-1 cursor-pointer">
-                      <div className="font-semibold text-lg">Countries</div>
-                      <div className="text-sm text-muted-foreground">Find countries on the world map</div>
+                      <div className="font-semibold text-base md:text-lg">Countries</div>
+                      <div className="text-xs md:text-sm text-muted-foreground">Find countries on the world map</div>
                     </Label>
                   </div>
                   
-                  <div className={`flex items-center space-x-3 border-2 rounded-lg p-4 cursor-pointer transition-all ${gameMode === 'cities' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
+                  <div className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === 'cities' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
                        onClick={() => setGameMode('cities')}>
                     <RadioGroupItem value="cities" id="cities" />
                     <Label htmlFor="cities" className="flex-1 cursor-pointer">
-                      <div className="font-semibold text-lg">Cities</div>
-                      <div className="text-sm text-muted-foreground">Find major cities around the world</div>
+                      <div className="font-semibold text-base md:text-lg">Cities</div>
+                      <div className="text-xs md:text-sm text-muted-foreground">Find major cities around the world</div>
                     </Label>
                   </div>
                   
-                  <div className={`flex items-center space-x-3 border-2 rounded-lg p-4 cursor-pointer transition-all ${gameMode === 'population' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
+                  <div className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === 'population' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
                        onClick={() => setGameMode('population')}>
                     <RadioGroupItem value="population" id="population" />
                     <Label htmlFor="population" className="flex-1 cursor-pointer">
-                      <div className="font-semibold text-lg">Population Guess</div>
-                      <div className="text-sm text-muted-foreground">Guess country populations</div>
+                      <div className="font-semibold text-base md:text-lg">Population Guess</div>
+                      <div className="text-xs md:text-sm text-muted-foreground">Guess country populations</div>
                     </Label>
                   </div>
                   
-                  <div className={`flex items-center space-x-3 border-2 rounded-lg p-4 cursor-pointer transition-all ${gameMode === 'rank' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
+                  <div className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === 'rank' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
                        onClick={() => setGameMode('rank')}>
                     <RadioGroupItem value="rank" id="rank" />
                     <Label htmlFor="rank" className="flex-1 cursor-pointer">
-                      <div className="font-semibold text-lg">Population Rank</div>
-                      <div className="text-sm text-muted-foreground">Guess country population rankings</div>
+                      <div className="font-semibold text-base md:text-lg">Population Rank</div>
+                      <div className="text-xs md:text-sm text-muted-foreground">Guess country population rankings</div>
                     </Label>
                   </div>
                   
-                  <div className={`flex items-center space-x-3 border-2 rounded-lg p-4 cursor-pointer transition-all ${gameMode === 'flags' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
+                  <div className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === 'flags' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
                        onClick={() => setGameMode('flags')}>
                     <RadioGroupItem value="flags" id="flags" />
                     <Label htmlFor="flags" className="flex-1 cursor-pointer">
-                      <div className="font-semibold text-lg">Flag Recognition</div>
-                      <div className="text-sm text-muted-foreground">Identify countries by their flags</div>
+                      <div className="font-semibold text-base md:text-lg">Flag Recognition</div>
+                      <div className="text-xs md:text-sm text-muted-foreground">Identify countries by their flags</div>
                     </Label>
                   </div>
                 </div>
