@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -19,6 +19,8 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   const [gameMode, setGameMode] = useState<GameMode>("countries");
   const [radiusMultiplier, setRadiusMultiplier] = useState<number>(1);
   const [showSeoContent, setShowSeoContent] = useState<boolean>(false);
+  const seoContentRef = useRef<HTMLElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
 
   const handleCountSubmit = () => {
     const count = parseInt(playerCount);
@@ -51,6 +53,18 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
     const players = playerNames.map(name => ({ name: name.trim() || "Player" }));
     const turns = parseInt(totalTurns);
     onStartGame(players, turns, gameMode, radiusMultiplier);
+  };
+
+  const handleToggleSeoContent = () => {
+    if (!showSeoContent) {
+      setShowSeoContent(true);
+      setTimeout(() => {
+        seoContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    } else {
+      setShowSeoContent(false);
+      heroRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   };
 
   if (step === "names") {
@@ -306,7 +320,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
     <div className="min-h-screen bg-gradient-to-br from-primary via-secondary to-accent">
       <main className="container mx-auto px-4 py-8">
         {/* Hero Section - Centered */}
-        <section className="flex flex-col items-center justify-center min-h-screen">
+        <section ref={heroRef} className="flex flex-col items-center justify-center min-h-screen">
           <Card className="w-full max-w-md p-8 shadow-[var(--shadow-game)]">
             <div className="text-center space-y-6">
               <div className="space-y-2">
@@ -361,12 +375,12 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
           
           {/* Scroll Down Arrow */}
           <button 
-            onClick={() => setShowSeoContent(!showSeoContent)}
+            onClick={handleToggleSeoContent}
             className="mt-12 animate-bounce hover:scale-110 transition-transform focus:outline-none"
             aria-label="Show more information"
           >
             <svg 
-              className={`w-8 h-8 text-white/70 transition-transform ${showSeoContent ? 'rotate-180' : ''}`}
+              className={`w-8 h-8 text-white/70 transition-transform duration-300 ${showSeoContent ? 'rotate-180' : ''}`}
               fill="none" 
               strokeLinecap="round" 
               strokeLinejoin="round" 
@@ -381,7 +395,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
 
         {/* SEO Content Section */}
         {showSeoContent && (
-          <section className="max-w-4xl mx-auto py-16 space-y-12 animate-fade-in">
+          <section ref={seoContentRef} className="max-w-4xl mx-auto py-16 space-y-12 animate-fade-in">
           <article className="bg-card/80 backdrop-blur rounded-lg p-8 shadow-lg">
             <h2 className="text-3xl font-bold mb-4 text-foreground">
               Master World Geography with GeoStess
