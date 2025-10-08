@@ -353,14 +353,14 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                 Set Game Length
               </h2>
               <p className="text-muted-foreground">
-                How many turns per player?
+                How many rounds? (Each round = all players take a turn)
               </p>
             </div>
 
             <div className="space-y-4 pt-4">
               <div className="space-y-2">
                 <label htmlFor="turns" className="text-sm font-medium">
-                  Turns per Player
+                  Number of Rounds
                 </label>
                 <Input
                   id="turns"
@@ -372,7 +372,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                   className="text-center text-2xl font-bold h-14"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Each player will get {totalTurns} turn{parseInt(totalTurns) !== 1 ? 's' : ''}
+                  {parseInt(totalTurns) || 1} round{parseInt(totalTurns) !== 1 ? 's' : ''} = {playerCount} players × {totalTurns} = {(parseInt(playerCount) || 0) * (parseInt(totalTurns) || 0)} total guesses
                 </p>
               </div>
 
@@ -388,7 +388,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                   onClick={handleTurnsSubmit}
                   className="flex-1 h-12 bg-gradient-to-r from-primary to-secondary"
                 >
-                  Next: Names
+                  Next: Player Names
                 </Button>
               </div>
             </div>

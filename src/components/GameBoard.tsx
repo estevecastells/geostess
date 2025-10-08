@@ -41,7 +41,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
   const [lastGuess, setLastGuess] = useState<GuessResult | null>(null);
   const [isShowingResult, setIsShowingResult] = useState(false);
   const [gameOver, setGameOver] = useState(false);
-  const [currentTurn, setCurrentTurn] = useState(1);
+  const [currentRound, setCurrentRound] = useState(1);
   const [locations] = useState<Location[]>(() => getLocations(gameMode));
   const [populationCountries] = useState<PopulationData[]>(() => populationData);
 
@@ -237,18 +237,21 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
       setUsedLocations((prev) => new Set([...prev, currentLocation.displayName]));
     }
 
-    // Check if we've reached the turn limit BEFORE incrementing
-    if (currentTurn >= totalTurns) {
-      setGameOver(true);
-      toast.success("Game Over! All turns completed!");
-      return;
-    }
-
     // Move to next player
-    setCurrentPlayerIndex((prev) => (prev + 1) % players.length);
+    const nextPlayerIndex = (currentPlayerIndex + 1) % players.length;
+    setCurrentPlayerIndex(nextPlayerIndex);
     
-    // Increment turn counter
-    setCurrentTurn((prev) => prev + 1);
+    // If we're back to player 0, it means a round is complete
+    if (nextPlayerIndex === 0) {
+      // Check if we've completed all rounds
+      if (currentRound >= totalTurns) {
+        setGameOver(true);
+        toast.success("Game Over! All rounds completed!");
+        return;
+      }
+      // Increment round counter
+      setCurrentRound((prev) => prev + 1);
+    }
     
     // Select new location or country
     if (isPopulationMode) {
@@ -323,7 +326,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           
           {/* Overlay info */}
           <div className="fixed top-4 left-4 z-50 bg-card/95 backdrop-blur rounded-lg p-4 shadow-lg">
-            <div className="text-xs text-muted-foreground mb-1">Turn {currentTurn} / {totalTurns}</div>
+            <div className="text-xs text-muted-foreground mb-1">Round {currentRound} / {totalTurns}</div>
             <div className="text-sm font-bold">{players[currentPlayerIndex].name}'s turn</div>
           </div>
 
@@ -382,8 +385,8 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
       <div className="flex items-center justify-between p-4 bg-card/95 backdrop-blur shadow-md">
         <div className="flex items-center gap-4 flex-1">
           <div className="px-4 py-2 bg-primary/10 rounded-lg border border-primary/30">
-            <div className="text-xs text-muted-foreground font-medium">Turn</div>
-            <div className="text-2xl font-bold text-primary">{currentTurn} / {totalTurns}</div>
+            <div className="text-xs text-muted-foreground font-medium">Round</div>
+            <div className="text-2xl font-bold text-primary">{currentRound} / {totalTurns}</div>
           </div>
           <h1 className="text-2xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
             GeoStess
