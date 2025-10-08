@@ -17,7 +17,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   const [step, setStep] = useState<"count" | "mode" | "turns" | "names">("count");
   const [playerCount, setPlayerCount] = useState<string>("2");
   const [playerNames, setPlayerNames] = useState<string[]>([]);
-  const [totalTurns, setTotalTurns] = useState<string>("10");
+  const [totalTurns, setTotalTurns] = useState<string>("5");
   const [gameMode, setGameMode] = useState<GameMode>("countries");
   const [radiusMultiplier, setRadiusMultiplier] = useState<number>(1);
   const [hideCountryName, setHideCountryName] = useState<boolean>(false);
