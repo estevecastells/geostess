@@ -355,14 +355,14 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary via-secondary to-accent">
+    <div className="min-h-screen bg-gradient-to-br from-primary via-secondary to-accent bg-[length:200%_200%] animate-gradient-shift">
       <main className="container mx-auto px-4 py-8">
         {/* Hero Section - Centered */}
         <section ref={heroRef} className="flex flex-col items-center justify-center min-h-screen">
           <Card className="w-full max-w-md p-10 shadow-[var(--shadow-game)] border-2 border-primary/20">
             <div className="text-center space-y-8">
               <div className="space-y-3">
-                <h1 className="text-6xl font-bold bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent animate-fade-in">
+                <h1 className="text-6xl font-bold bg-gradient-to-r from-primary via-secondary to-accent bg-[length:200%_200%] bg-clip-text text-transparent animate-gradient-shift">
                   GeoStess
                 </h1>
                 <p className="text-muted-foreground text-xl font-medium">
