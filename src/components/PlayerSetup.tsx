@@ -24,11 +24,42 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   const seoContentRef = useRef<HTMLElement>(null);
   const heroRef = useRef<HTMLElement>(null);
 
+  // Load saved player names from localStorage on mount
+  useEffect(() => {
+    const savedNames = localStorage.getItem('geostess-player-names');
+    if (savedNames) {
+      try {
+        const parsed = JSON.parse(savedNames);
+        if (Array.isArray(parsed)) {
+          // Will be used when setting player count
+        }
+      } catch (e) {
+        // Invalid data, ignore
+      }
+    }
+  }, []);
+
   const handleCountSubmit = () => {
     const count = parseInt(playerCount);
     if (count >= 1 && count <= 10) {
-      // Initialize player names array with default names
-      const defaultNames = Array.from({ length: count }, (_, i) => `Player ${i + 1}`);
+      // Try to load saved names
+      const savedNames = localStorage.getItem('geostess-player-names');
+      let defaultNames = Array.from({ length: count }, (_, i) => `Player ${i + 1}`);
+      
+      if (savedNames) {
+        try {
+          const parsed = JSON.parse(savedNames);
+          if (Array.isArray(parsed)) {
+            // Use saved names for the number of players, fill rest with defaults
+            defaultNames = Array.from({ length: count }, (_, i) => 
+              parsed[i] || `Player ${i + 1}`
+            );
+          }
+        } catch (e) {
+          // Invalid data, use defaults
+        }
+      }
+      
       setPlayerNames(defaultNames);
       setStep("mode");
     }
@@ -54,6 +85,10 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   const handleStart = () => {
     const players = playerNames.map(name => ({ name: name.trim() || "Player" }));
     const turns = parseInt(totalTurns);
+    
+    // Save player names to localStorage for future games
+    localStorage.setItem('geostess-player-names', JSON.stringify(playerNames.map(n => n.trim())));
+    
     onStartGame(players, turns, gameMode, radiusMultiplier, hideCountryName);
   };
 

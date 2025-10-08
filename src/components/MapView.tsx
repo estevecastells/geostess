@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { geoEquirectangular, geoPath, type GeoProjection } from "d3-geo";
 import { feature } from "topojson-client";
 import world110m from "@/assets/countries-110m.json";
-import { MapPin, Target, ZoomIn, ZoomOut } from "lucide-react";
+import { MapPin, Target, ZoomIn, ZoomOut, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface MapViewProps {
@@ -27,6 +27,41 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [userInteracted, setUserInteracted] = useState(false);
+
+  // Keyboard navigation support
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (showingResult) return;
+      
+      const panAmount = 50 / zoom; // Adjust pan speed based on zoom level
+      
+      switch (e.key) {
+        case 'ArrowUp':
+          e.preventDefault();
+          setUserInteracted(true);
+          setPan(prev => ({ ...prev, y: prev.y + panAmount }));
+          break;
+        case 'ArrowDown':
+          e.preventDefault();
+          setUserInteracted(true);
+          setPan(prev => ({ ...prev, y: prev.y - panAmount }));
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          setUserInteracted(true);
+          setPan(prev => ({ ...prev, x: prev.x + panAmount }));
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          setUserInteracted(true);
+          setPan(prev => ({ ...prev, x: prev.x - panAmount }));
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showingResult, zoom]);
 
   // Observe container size for responsive projection
   useEffect(() => {
@@ -220,6 +255,26 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
     setPan({ x: 0, y: 0 });
   };
 
+  const handlePan = (direction: 'up' | 'down' | 'left' | 'right') => {
+    setUserInteracted(true);
+    const panAmount = 50 / zoom; // Adjust pan speed based on zoom level
+    
+    switch (direction) {
+      case 'up':
+        setPan(prev => ({ ...prev, y: prev.y + panAmount }));
+        break;
+      case 'down':
+        setPan(prev => ({ ...prev, y: prev.y - panAmount }));
+        break;
+      case 'left':
+        setPan(prev => ({ ...prev, x: prev.x + panAmount }));
+        break;
+      case 'right':
+        setPan(prev => ({ ...prev, x: prev.x - panAmount }));
+        break;
+    }
+  };
+
   const project = (lat: number, lng: number) => projection([lng, lat]);
 
   const guessXY = lastGuess ? project(lastGuess.guessLat, lastGuess.guessLng) : null;
@@ -267,15 +322,71 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
         </Button>
         {zoom !== 1 && (
           <Button
-            size="sm"
+            size="icon"
             variant="secondary"
             onClick={handleReset}
-            className="shadow-lg text-xs"
+            className="shadow-lg"
           >
-            Reset
+            <Target className="h-4 w-4" />
           </Button>
         )}
       </div>
+
+      {/* Arrow Navigation Pad */}
+      {!showingResult && (
+        <div className="absolute bottom-28 right-4 z-20">
+          <div className="grid grid-cols-3 gap-1 bg-card/95 backdrop-blur p-2 rounded-lg shadow-lg border">
+            {/* Top row */}
+            <div></div>
+            <Button
+              size="icon"
+              variant="secondary"
+              onClick={() => handlePan('up')}
+              className="h-10 w-10"
+            >
+              <ArrowUp className="h-4 w-4" />
+            </Button>
+            <div></div>
+            {/* Middle row */}
+            <Button
+              size="icon"
+              variant="secondary"
+              onClick={() => handlePan('left')}
+              className="h-10 w-10"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              size="icon"
+              variant="secondary"
+              onClick={handleReset}
+              className="h-10 w-10"
+              title="Reset view"
+            >
+              <Target className="h-3 w-3" />
+            </Button>
+            <Button
+              size="icon"
+              variant="secondary"
+              onClick={() => handlePan('right')}
+              className="h-10 w-10"
+            >
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+            {/* Bottom row */}
+            <div></div>
+            <Button
+              size="icon"
+              variant="secondary"
+              onClick={() => handlePan('down')}
+              className="h-10 w-10"
+            >
+              <ArrowDown className="h-4 w-4" />
+            </Button>
+            <div></div>
+          </div>
+        </div>
+      )}
 
       <svg
         className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing"
