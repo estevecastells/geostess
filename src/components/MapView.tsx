@@ -33,7 +33,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
     const handleKeyDown = (e: KeyboardEvent) => {
       if (showingResult) return;
       
-      const panAmount = 50 / zoom; // Adjust pan speed based on zoom level
+      const panAmount = 150 / zoom; // Increased pan speed based on zoom level
       
       switch (e.key) {
         case 'ArrowUp':
@@ -257,7 +257,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
   const handlePan = (direction: 'up' | 'down' | 'left' | 'right') => {
     setUserInteracted(true);
-    const panAmount = 50 / zoom; // Adjust pan speed based on zoom level
+    const panAmount = 150 / zoom; // Increased pan speed based on zoom level
     
     switch (direction) {
       case 'up':
