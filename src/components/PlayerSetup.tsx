@@ -67,6 +67,63 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
     }
   };
 
+  // Add FAQ structured data for SEO - must be before any conditional returns
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.text = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is GeoStess?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "GeoStess is a free online geography game where players compete to find countries and cities on an interactive world map. Test your geographical knowledge and compete with friends!"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do you play GeoStess?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "To play GeoStess: 1) Select the number of players (1-10), 2) Choose between countries or cities mode, 3) Set the number of turns, 4) Take turns double-clicking on the map to guess locations. Points are awarded based on accuracy - closer guesses earn more points!"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is GeoStess free to play?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes! GeoStess is completely free to play. No registration, no downloads, and no hidden costs. Just start playing and test your geography knowledge!"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I play GeoStess with friends?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Absolutely! GeoStess supports multiplayer mode with up to 10 players. Perfect for parties, classrooms, or friendly competitions to see who knows geography best!"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What game modes are available in GeoStess?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "GeoStess offers two exciting game modes: Countries mode where you locate countries on the world map, and Cities mode where you find major cities around the globe. Cities mode includes adjustable difficulty settings."
+          }
+        }
+      ]
+    });
+    document.head.appendChild(script);
+
+    return () => {
+      document.head.removeChild(script);
+    };
+  }, []);
+
   if (step === "names") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4">
@@ -258,63 +315,6 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
       </div>
     );
   }
-
-  useEffect(() => {
-    // Add FAQ structured data for SEO
-    const script = document.createElement('script');
-    script.type = 'application/ld+json';
-    script.text = JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "What is GeoStess?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "GeoStess is a free online geography game where players compete to find countries and cities on an interactive world map. Test your geographical knowledge and compete with friends!"
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How do you play GeoStess?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "To play GeoStess: 1) Select the number of players (1-10), 2) Choose between countries or cities mode, 3) Set the number of turns, 4) Take turns double-clicking on the map to guess locations. Points are awarded based on accuracy - closer guesses earn more points!"
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Is GeoStess free to play?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes! GeoStess is completely free to play. No registration, no downloads, and no hidden costs. Just start playing and test your geography knowledge!"
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can I play GeoStess with friends?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Absolutely! GeoStess supports multiplayer mode with up to 10 players. Perfect for parties, classrooms, or friendly competitions to see who knows geography best!"
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What game modes are available in GeoStess?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "GeoStess offers two exciting game modes: Countries mode where you locate countries on the world map, and Cities mode where you find major cities around the globe. Cities mode includes adjustable difficulty settings."
-          }
-        }
-      ]
-    });
-    document.head.appendChild(script);
-
-    return () => {
-      document.head.removeChild(script);
-    };
-  }, []);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary via-secondary to-accent">
