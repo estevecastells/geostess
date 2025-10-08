@@ -85,6 +85,13 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
     return str.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
   };
 
+  const handleSkip = () => {
+    setIsCorrect(false);
+    setHasGuessed(true);
+    setGuess(country.name); // Show the correct answer
+    onGuess(0, false); // 0 points for skipping
+  };
+
   const handleSubmit = () => {
     if (!guess.trim() || hasGuessed) return;
 
@@ -175,6 +182,15 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
                   </Button>
                 </div>
 
+                <Button
+                  variant="ghost"
+                  onClick={handleSkip}
+                  disabled={hasGuessed}
+                  className="w-full text-muted-foreground hover:text-foreground"
+                >
+                  Skip (0 points)
+                </Button>
+
                 {showHint && (
                   <div className="bg-primary/10 border border-primary/30 rounded-lg p-3">
                     <p className="text-sm font-medium">Hint: {getHint()}</p>
@@ -186,11 +202,11 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
             {hasGuessed && (
               <div className="space-y-4">
                 <div className={`text-6xl ${isCorrect ? 'text-green-500' : 'text-red-500'}`}>
-                  {isCorrect ? '✓' : '✗'}
+                  {isCorrect ? '✓' : (guess === country.name ? '⏭️' : '✗')}
                 </div>
                 <div className="space-y-2">
-                  <p className={`text-2xl font-bold ${isCorrect ? 'text-green-500' : 'text-red-500'}`}>
-                    {isCorrect ? 'Correct!' : 'Incorrect!'}
+                  <p className={`text-2xl font-bold ${isCorrect ? 'text-green-500' : guess === country.name ? 'text-orange-500' : 'text-red-500'}`}>
+                    {isCorrect ? 'Correct!' : guess === country.name ? 'Skipped' : 'Incorrect!'}
                   </p>
                   {!isCorrect && (
                     <p className="text-lg">
