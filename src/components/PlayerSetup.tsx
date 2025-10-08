@@ -437,10 +437,10 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                   GeoStess
                 </h1>
                 <p className="text-muted-foreground text-xl font-medium">
-                  Challenge your geography knowledge!
+                  Master geography through 5 exciting game modes
                 </p>
                 <p className="text-sm text-muted-foreground/80">
-                  Locate places on the map or test your population expertise
+                  Test your knowledge of locations, flags, and populations
                 </p>
               </div>
 
@@ -458,9 +458,6 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                     onChange={(e) => setPlayerCount(e.target.value)}
                     className="text-center text-3xl font-bold h-16 border-2 border-primary/30 focus:border-primary"
                   />
-                  <p className="text-xs text-muted-foreground">
-                    1-10 players
-                  </p>
                 </div>
 
                 <div className="pt-2 space-y-2">
@@ -472,18 +469,20 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                     Start Playing
                   </Button>
                   <p className="text-xs text-muted-foreground">
-                    Next: Select mode
+                    Next: Choose your game mode
                   </p>
                 </div>
               </div>
 
               <div className="pt-2 space-y-2 text-sm text-muted-foreground border-t border-border pt-6">
-                <p className="font-semibold text-foreground">Quick Guide:</p>
+                <p className="font-semibold text-foreground">5 Game Modes:</p>
                 <ul className="text-left space-y-1.5 text-xs">
-                  <li>🗺️ Find countries & cities on the world map</li>
-                  <li>📊 Guess populations & world rankings</li>
-                  <li>🎯 Earn points for accurate guesses</li>
-                  <li>🏆 Compete with friends or play solo</li>
+                  <li>🗺️ <strong>Countries:</strong> Find countries on the world map</li>
+                  <li>🏙️ <strong>Cities:</strong> Locate major cities worldwide</li>
+                  <li>👥 <strong>Population Guess:</strong> Estimate country populations</li>
+                  <li>🏅 <strong>Population Rank:</strong> Guess world rankings</li>
+                  <li>🚩 <strong>Flag Recognition:</strong> Identify countries by flags</li>
+                  <li>🎓 <strong>Learning Mode:</strong> Practice with hints & feedback</li>
                 </ul>
               </div>
             </div>
