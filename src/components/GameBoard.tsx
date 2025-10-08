@@ -161,7 +161,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     updatedPlayers[currentPlayerIndex].lastDistance = distance;
     setPlayers(updatedPlayers);
 
-    // Show result toast with better feedback
+    // Show result toast with better feedback and progress bar
     let feedback = "";
     if (distance < 50) feedback = "🎯 Perfect!";
     else if (distance < 200) feedback = "🔥 Excellent!";
@@ -170,11 +170,28 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     else if (distance < 2000) feedback = "😐 Not bad!";
     else feedback = "😅 Keep trying!";
     
-    toast.success(
-      `${feedback} ${distance.toFixed(0)}km away - +${points} points`,
-      {
-        duration: 4000,
-      }
+    const duration = 4000;
+    toast.custom(
+      (t) => (
+        <div className="relative bg-primary text-primary-foreground px-6 py-4 rounded-lg shadow-lg min-w-[300px]">
+          {/* Progress bar */}
+          <div className="absolute top-0 left-0 right-0 h-1 bg-primary-foreground/20 rounded-t-lg overflow-hidden">
+            <div 
+              className="h-full bg-primary-foreground"
+              style={{
+                animation: 'shrink 4s linear forwards'
+              }}
+            />
+          </div>
+          <div className="flex items-center gap-3 mt-1">
+            <div className="text-lg font-bold">{feedback}</div>
+            <div className="text-sm">
+              {distance.toFixed(0)}km away - +{points} points
+            </div>
+          </div>
+        </div>
+      ),
+      { duration }
     );
   };
 

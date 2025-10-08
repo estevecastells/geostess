@@ -89,6 +89,14 @@ export default {
             height: "0",
           },
         },
+        "shrink": {
+          from: {
+            width: "100%",
+          },
+          to: {
+            width: "0%",
+          },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
