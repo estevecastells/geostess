@@ -8,6 +8,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { GameMode } from "@/data/locations";
+import { Link } from "react-router-dom";
 
 interface PlayerSetupProps {
   onStartGame: (players: { name: string }[], totalTurns: number, mode: GameMode, radiusMultiplier: number, hideCountryName: boolean, learningMode: boolean) => void;
@@ -484,6 +485,14 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                   <li>🚩 <strong>Flag Recognition:</strong> Identify countries by flags</li>
                   <li>🎓 <strong>Learning Mode:</strong> Practice with hints & feedback</li>
                 </ul>
+                
+                <div className="pt-4">
+                  <Link to="/statistics">
+                    <Button variant="outline" className="w-full gap-2">
+                      📊 View Statistics
+                    </Button>
+                  </Link>
+                </div>
               </div>
             </div>
           </Card>

@@ -9,6 +9,7 @@ import CountriesQuiz from "./pages/CountriesQuiz";
 import CitiesQuiz from "./pages/CitiesQuiz";
 import PopulationQuiz from "./pages/PopulationQuiz";
 import RankQuiz from "./pages/RankQuiz";
+import Statistics from "./pages/Statistics";
 
 const queryClient = new QueryClient();
 
@@ -20,6 +21,7 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Index />} />
+          <Route path="/statistics" element={<Statistics />} />
           <Route path="/countries-quiz" element={<CountriesQuiz />} />
           <Route path="/cities-quiz" element={<CitiesQuiz />} />
           <Route path="/population-quiz" element={<PopulationQuiz />} />

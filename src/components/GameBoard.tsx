@@ -310,6 +310,12 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
       prev.score > current.score ? prev : current
     );
 
+    // Update statistics
+    import("@/lib/statistics").then(({ updateStatistics }) => {
+      const maxPossibleScore = totalTurns * players.length * 1000; // Maximum possible score
+      updateStatistics(gameMode, winner.score, maxPossibleScore);
+    });
+
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4">
         <div className="text-center space-y-6 bg-card p-12 rounded-xl shadow-[var(--shadow-game)]">
