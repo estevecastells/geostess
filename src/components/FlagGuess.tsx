@@ -169,9 +169,10 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
                     variant="outline"
                     onClick={() => setShowHint(true)}
                     disabled={showHint || hasGuessed}
-                    className="h-14 w-full"
+                    className="h-14 w-full text-sm md:text-base"
                   >
-                    💡 Show Hint {!learningMode && "(-50% points)"}
+                    <span className="hidden sm:inline">💡 Show Hint {!learningMode && "(-50% points)"}</span>
+                    <span className="inline sm:hidden">💡 Hint {!learningMode && "(-50%)"}</span>
                   </Button>
                   <Button
                     onClick={handleSubmit}
