@@ -258,7 +258,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
   };
 
   // Touch handling for mobile
-  const [touchStart, setTouchStart] = useState<{ dist: number; center: { x: number; y: number }; time: number; pos: { x: number; y: number } } | null>(null);
+  const [touchStart, setTouchStart] = useState<{ dist: number; center: { x: number; y: number }; time: number; pos: { x: number; y: number }; fingerCount: number } | null>(null);
 
   const handleTouchStart = (e: React.TouchEvent<SVGSVGElement>) => {
     if (e.touches.length === 2) {
@@ -269,7 +269,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
       );
       const centerX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
       const centerY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-      setTouchStart({ dist, center: { x: centerX, y: centerY }, time: Date.now(), pos: { x: centerX, y: centerY } });
+      setTouchStart({ dist, center: { x: centerX, y: centerY }, time: Date.now(), pos: { x: centerX, y: centerY }, fingerCount: 2 });
     } else if (e.touches.length === 1) {
       // Single touch - record starting position and time for tap vs drag detection
       const touch = e.touches[0];
@@ -277,7 +277,8 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
         dist: 0, 
         center: { x: touch.clientX, y: touch.clientY },
         time: Date.now(),
-        pos: { x: touch.clientX, y: touch.clientY }
+        pos: { x: touch.clientX, y: touch.clientY },
+        fingerCount: 1
       });
       setDragStart({ x: touch.clientX - pan.x, y: touch.clientY - pan.y });
     }
@@ -294,14 +295,14 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
       );
       const scale = dist / touchStart.dist;
       setZoom(prev => Math.max(1, Math.min(10, prev * scale)));
-      setTouchStart({ ...touchStart, dist });
+      setTouchStart({ ...touchStart, dist, fingerCount: 2 });
     } else if (e.touches.length === 1 && touchStart) {
       const touch = e.touches[0];
       const dx = Math.abs(touch.clientX - touchStart.pos.x);
       const dy = Math.abs(touch.clientY - touchStart.pos.y);
       
-      // If moved more than 10px, consider it a drag
-      if (dx > 10 || dy > 10) {
+      // If moved more than 15px, consider it a drag
+      if (dx > 15 || dy > 15) {
         setIsDragging(true);
         setPan({ x: touch.clientX - dragStart.x, y: touch.clientY - dragStart.y });
       }
@@ -316,8 +317,17 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
     const touchDuration = Date.now() - touchStart.time;
     
-    // If it was a quick tap (< 300ms) and didn't move much, treat as a click
-    if (!isDragging && touchDuration < 300 && e.changedTouches.length === 1) {
+    // Only register as tap if:
+    // - It was a single finger touch (not pinch zoom)
+    // - It was quick (< 250ms)
+    // - Didn't drag
+    // - Only one finger lifted
+    if (
+      touchStart.fingerCount === 1 &&
+      !isDragging && 
+      touchDuration < 250 && 
+      e.changedTouches.length === 1
+    ) {
       handleMapInteraction(e);
     }
     
