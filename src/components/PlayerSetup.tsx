@@ -304,8 +304,8 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary via-secondary to-accent">
       <main className="container mx-auto px-4 py-8">
-        {/* Hero Section */}
-        <section className="flex flex-col items-center justify-center min-h-[80vh]">
+        {/* Hero Section - Centered */}
+        <section className="flex flex-col items-center justify-center min-h-screen">
           <Card className="w-full max-w-md p-8 shadow-[var(--shadow-game)]">
             <div className="text-center space-y-6">
               <div className="space-y-2">
@@ -357,10 +357,25 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               </div>
             </div>
           </Card>
+          
+          {/* Scroll Down Arrow */}
+          <div className="mt-12 animate-bounce">
+            <svg 
+              className="w-8 h-8 text-white/70" 
+              fill="none" 
+              strokeLinecap="round" 
+              strokeLinejoin="round" 
+              strokeWidth="2" 
+              viewBox="0 0 24 24" 
+              stroke="currentColor"
+            >
+              <path d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
+            </svg>
+          </div>
         </section>
 
         {/* SEO Content Section */}
-        <section className="max-w-4xl mx-auto mt-16 space-y-12 pb-16">
+        <section className="max-w-4xl mx-auto py-16 space-y-12">
           <article className="bg-card/80 backdrop-blur rounded-lg p-8 shadow-lg">
             <h2 className="text-3xl font-bold mb-4 text-foreground">
               Master World Geography with GeoStess
