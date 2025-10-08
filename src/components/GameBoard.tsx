@@ -270,9 +270,17 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
       return (
         <div className="relative">
           {gameMode === "population" ? (
-            <PopulationGuess country={currentPopulationCountry} onGuess={handlePopulationGuess} />
+            <PopulationGuess 
+              key={currentPopulationCountry.country} 
+              country={currentPopulationCountry} 
+              onGuess={handlePopulationGuess} 
+            />
           ) : (
-            <RankGuess country={currentPopulationCountry} onGuess={handlePopulationGuess} />
+            <RankGuess 
+              key={currentPopulationCountry.country} 
+              country={currentPopulationCountry} 
+              onGuess={handlePopulationGuess} 
+            />
           )}
           
           {/* Overlay info */}
@@ -293,9 +301,17 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
       return (
         <div className="relative">
           {gameMode === "population" ? (
-            <PopulationGuess country={currentPopulationCountry} onGuess={handlePopulationGuess} />
+            <PopulationGuess 
+              key={currentPopulationCountry.country} 
+              country={currentPopulationCountry} 
+              onGuess={handlePopulationGuess} 
+            />
           ) : (
-            <RankGuess country={currentPopulationCountry} onGuess={handlePopulationGuess} />
+            <RankGuess 
+              key={currentPopulationCountry.country} 
+              country={currentPopulationCountry} 
+              onGuess={handlePopulationGuess} 
+            />
           )}
           
           <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50">
