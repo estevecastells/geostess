@@ -8,10 +8,16 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { GameMode } from "@/data/locations";
-import { Link } from "react-router-dom";
 
 interface PlayerSetupProps {
-  onStartGame: (players: { name: string }[], totalTurns: number, mode: GameMode, radiusMultiplier: number, hideCountryName: boolean, learningMode: boolean) => void;
+  onStartGame: (
+    players: { name: string }[],
+    totalTurns: number,
+    mode: GameMode,
+    radiusMultiplier: number,
+    hideCountryName: boolean,
+    learningMode: boolean,
+  ) => void;
 }
 
 export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
@@ -29,7 +35,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
 
   // Load saved player names from localStorage on mount
   useEffect(() => {
-    const savedNames = localStorage.getItem('geostess-player-names');
+    const savedNames = localStorage.getItem("geostess-player-names");
     if (savedNames) {
       try {
         const parsed = JSON.parse(savedNames);
@@ -46,23 +52,21 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
     const count = parseInt(playerCount);
     if (count >= 1 && count <= 10) {
       // Try to load saved names
-      const savedNames = localStorage.getItem('geostess-player-names');
+      const savedNames = localStorage.getItem("geostess-player-names");
       let defaultNames = Array.from({ length: count }, (_, i) => `Player ${i + 1}`);
-      
+
       if (savedNames) {
         try {
           const parsed = JSON.parse(savedNames);
           if (Array.isArray(parsed)) {
             // Use saved names for the number of players, fill rest with defaults
-            defaultNames = Array.from({ length: count }, (_, i) => 
-              parsed[i] || `Player ${i + 1}`
-            );
+            defaultNames = Array.from({ length: count }, (_, i) => parsed[i] || `Player ${i + 1}`);
           }
         } catch (e) {
           // Invalid data, use defaults
         }
       }
-      
+
       setPlayerNames(defaultNames);
       setStep("mode");
     }
@@ -86,12 +90,12 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   };
 
   const handleStart = () => {
-    const players = playerNames.map(name => ({ name: name.trim() || "Player" }));
+    const players = playerNames.map((name) => ({ name: name.trim() || "Player" }));
     const turns = parseInt(totalTurns);
-    
+
     // Save player names to localStorage for future games
-    localStorage.setItem('geostess-player-names', JSON.stringify(playerNames.map(n => n.trim())));
-    
+    localStorage.setItem("geostess-player-names", JSON.stringify(playerNames.map((n) => n.trim())));
+
     onStartGame(players, turns, gameMode, radiusMultiplier, hideCountryName, learningMode);
   };
 
@@ -99,71 +103,71 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
     if (!showSeoContent) {
       setShowSeoContent(true);
       setTimeout(() => {
-        seoContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        seoContentRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 100);
     } else {
       setShowSeoContent(false);
-      heroRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      heroRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   };
 
   // Add FAQ structured data for SEO - must be before any conditional returns
   useEffect(() => {
-    const script = document.createElement('script');
-    script.type = 'application/ld+json';
+    const script = document.createElement("script");
+    script.type = "application/ld+json";
     script.text = JSON.stringify({
       "@context": "https://schema.org",
       "@type": "FAQPage",
-      "mainEntity": [
+      mainEntity: [
         {
           "@type": "Question",
-          "name": "What is GeoStess?",
-          "acceptedAnswer": {
+          name: "What is GeoStess?",
+          acceptedAnswer: {
             "@type": "Answer",
-            "text": "GeoStess is a free online geography game where players compete to find countries and cities on an interactive world map. Test your geographical knowledge and compete with friends!"
-          }
+            text: "GeoStess is a free online geography game where players compete to find countries and cities on an interactive world map. Test your geographical knowledge and compete with friends!",
+          },
         },
         {
           "@type": "Question",
-          "name": "How do you play GeoStess?",
-          "acceptedAnswer": {
+          name: "How do you play GeoStess?",
+          acceptedAnswer: {
             "@type": "Answer",
-            "text": "To play GeoStess: 1) Select the number of players (1-10), 2) Choose between countries or cities mode, 3) Set the number of turns, 4) Take turns double-clicking on the map to guess locations. Points are awarded based on accuracy - closer guesses earn more points!"
-          }
+            text: "To play GeoStess: 1) Select the number of players (1-10), 2) Choose between countries or cities mode, 3) Set the number of turns, 4) Take turns double-clicking on the map to guess locations. Points are awarded based on accuracy - closer guesses earn more points!",
+          },
         },
         {
           "@type": "Question",
-          "name": "Is GeoStess free to play?",
-          "acceptedAnswer": {
+          name: "Is GeoStess free to play?",
+          acceptedAnswer: {
             "@type": "Answer",
-            "text": "Yes! GeoStess is completely free to play. No registration, no downloads, and no hidden costs. Just start playing and test your geography knowledge!"
-          }
+            text: "Yes! GeoStess is completely free to play. No registration, no downloads, and no hidden costs. Just start playing and test your geography knowledge!",
+          },
         },
         {
           "@type": "Question",
-          "name": "Can I play GeoStess with friends?",
-          "acceptedAnswer": {
+          name: "Can I play GeoStess with friends?",
+          acceptedAnswer: {
             "@type": "Answer",
-            "text": "Absolutely! GeoStess supports multiplayer mode with up to 10 players. Perfect for parties, classrooms, or friendly competitions to see who knows geography best!"
-          }
+            text: "Absolutely! GeoStess supports multiplayer mode with up to 10 players. Perfect for parties, classrooms, or friendly competitions to see who knows geography best!",
+          },
         },
         {
           "@type": "Question",
-          "name": "What game modes are available in GeoStess?",
-          "acceptedAnswer": {
+          name: "What game modes are available in GeoStess?",
+          acceptedAnswer: {
             "@type": "Answer",
-            "text": "GeoStess offers four exciting game modes: Countries mode where you locate countries on the world map, Cities mode where you find major cities with adjustable difficulty, Population Guess where you estimate country populations, and Population Rank where you guess countries' global population rankings."
-          }
+            text: "GeoStess offers four exciting game modes: Countries mode where you locate countries on the world map, Cities mode where you find major cities with adjustable difficulty, Population Guess where you estimate country populations, and Population Rank where you guess countries' global population rankings.",
+          },
         },
         {
           "@type": "Question",
-          "name": "Who created GeoStess?",
-          "acceptedAnswer": {
+          name: "Who created GeoStess?",
+          acceptedAnswer: {
             "@type": "Answer",
-            "text": "GeoStess was created by Jessie and Esteve (Stess for short), two data enthusiasts passionate about geography and interactive learning. They built this game to make learning geography fun and engaging for everyone."
-          }
-        }
-      ]
+            text: "GeoStess was created by Jessie and Esteve (Stess for short), two data enthusiasts passionate about geography and interactive learning. They built this game to make learning geography fun and engaging for everyone.",
+          },
+        },
+      ],
     });
     document.head.appendChild(script);
 
@@ -181,9 +185,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               <h2 className="text-3xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
                 Enter Player Names
               </h2>
-              <p className="text-muted-foreground">
-                Customize your player names
-              </p>
+              <p className="text-muted-foreground">Customize your player names</p>
             </div>
 
             <div className="space-y-3 max-h-96 overflow-y-auto">
@@ -205,17 +207,10 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
             </div>
 
             <div className="flex gap-3 pt-4">
-              <Button
-                onClick={() => setStep("turns")}
-                variant="outline"
-                className="flex-1 h-12"
-              >
+              <Button onClick={() => setStep("turns")} variant="outline" className="flex-1 h-12">
                 Back
               </Button>
-              <Button
-                onClick={handleStart}
-                className="flex-1 h-12 bg-gradient-to-r from-primary to-secondary"
-              >
+              <Button onClick={handleStart} className="flex-1 h-12 bg-gradient-to-r from-primary to-secondary">
                 Start Game
               </Button>
             </div>
@@ -234,52 +229,60 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               <h2 className="text-3xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
                 Select Game Mode
               </h2>
-              <p className="text-muted-foreground">
-                Choose what to locate
-              </p>
+              <p className="text-muted-foreground">Choose what to locate</p>
             </div>
 
             <div className="space-y-6 pt-4">
               <RadioGroup value={gameMode} onValueChange={(value) => setGameMode(value as GameMode)}>
                 <div className="space-y-3">
-                  <div className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === 'countries' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
-                       onClick={() => setGameMode('countries')}>
+                  <div
+                    className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === "countries" ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}
+                    onClick={() => setGameMode("countries")}
+                  >
                     <RadioGroupItem value="countries" id="countries" />
                     <Label htmlFor="countries" className="flex-1 cursor-pointer">
                       <div className="font-semibold text-base md:text-lg">Countries</div>
                       <div className="text-xs md:text-sm text-muted-foreground">Find countries on the world map</div>
                     </Label>
                   </div>
-                  
-                  <div className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === 'cities' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
-                       onClick={() => setGameMode('cities')}>
+
+                  <div
+                    className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === "cities" ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}
+                    onClick={() => setGameMode("cities")}
+                  >
                     <RadioGroupItem value="cities" id="cities" />
                     <Label htmlFor="cities" className="flex-1 cursor-pointer">
                       <div className="font-semibold text-base md:text-lg">Cities</div>
                       <div className="text-xs md:text-sm text-muted-foreground">Find major cities around the world</div>
                     </Label>
                   </div>
-                  
-                  <div className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === 'population' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
-                       onClick={() => setGameMode('population')}>
+
+                  <div
+                    className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === "population" ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}
+                    onClick={() => setGameMode("population")}
+                  >
                     <RadioGroupItem value="population" id="population" />
                     <Label htmlFor="population" className="flex-1 cursor-pointer">
                       <div className="font-semibold text-base md:text-lg">Population Guess</div>
                       <div className="text-xs md:text-sm text-muted-foreground">Guess country populations</div>
                     </Label>
                   </div>
-                  
-                  <div className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === 'rank' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
-                       onClick={() => setGameMode('rank')}>
+
+                  <div
+                    className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === "rank" ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}
+                    onClick={() => setGameMode("rank")}
+                  >
                     <RadioGroupItem value="rank" id="rank" />
                     <Label htmlFor="rank" className="flex-1 cursor-pointer">
                       <div className="font-semibold text-base md:text-lg">Population Rank</div>
                       <div className="text-xs md:text-sm text-muted-foreground">Guess country population rankings</div>
                     </Label>
                   </div>
-                  
-                  <div className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === 'flags' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'}`}
-                       onClick={() => setGameMode('flags')}>
+
+                  <div
+                    className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === "flags" ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}
+                    onClick={() => setGameMode("flags")}
+                  >
                     <RadioGroupItem value="flags" id="flags" />
                     <Label htmlFor="flags" className="flex-1 cursor-pointer">
                       <div className="font-semibold text-base md:text-lg">Flag Recognition</div>
@@ -299,19 +302,13 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                     Practice with hints, no time pressure, and educational feedback
                   </p>
                 </div>
-                <Switch
-                  id="learning-mode"
-                  checked={learningMode}
-                  onCheckedChange={setLearningMode}
-                />
+                <Switch id="learning-mode" checked={learningMode} onCheckedChange={setLearningMode} />
               </div>
 
-              {gameMode === 'cities' && (
+              {gameMode === "cities" && (
                 <div className="space-y-4 pt-2">
                   <div className="space-y-3">
-                    <Label className="text-sm font-medium">
-                      Difficulty (scoring radius multiplier)
-                    </Label>
+                    <Label className="text-sm font-medium">Difficulty (scoring radius multiplier)</Label>
                     <div className="space-y-2">
                       <Slider
                         value={[radiusMultiplier]}
@@ -323,7 +320,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                       />
                       <div className="flex justify-between text-xs text-muted-foreground">
                         <span>Harder (×{radiusMultiplier.toFixed(1)})</span>
-                        <span>{radiusMultiplier === 1 ? 'Normal' : radiusMultiplier < 1 ? 'Hard' : 'Easy'}</span>
+                        <span>{radiusMultiplier === 1 ? "Normal" : radiusMultiplier < 1 ? "Hard" : "Easy"}</span>
                       </div>
                       <p className="text-xs text-muted-foreground">
                         Lower values require more precision for high scores
@@ -340,27 +337,16 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                         Show only city name without country for extra challenge
                       </p>
                     </div>
-                    <Switch
-                      id="hide-country"
-                      checked={hideCountryName}
-                      onCheckedChange={setHideCountryName}
-                    />
+                    <Switch id="hide-country" checked={hideCountryName} onCheckedChange={setHideCountryName} />
                   </div>
                 </div>
               )}
 
               <div className="flex gap-3 pt-4">
-                <Button
-                  onClick={() => setStep("count")}
-                  variant="outline"
-                  className="flex-1 h-12"
-                >
+                <Button onClick={() => setStep("count")} variant="outline" className="flex-1 h-12">
                   Back
                 </Button>
-                <Button
-                  onClick={handleModeSubmit}
-                  className="flex-1 h-12 bg-gradient-to-r from-primary to-secondary"
-                >
+                <Button onClick={handleModeSubmit} className="flex-1 h-12 bg-gradient-to-r from-primary to-secondary">
                   Next: Set Turns
                 </Button>
               </div>
@@ -380,9 +366,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               <h2 className="text-3xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
                 Set Game Length
               </h2>
-              <p className="text-muted-foreground">
-                How many rounds? (Each round = all players take a turn)
-              </p>
+              <p className="text-muted-foreground">How many rounds? (Each round = all players take a turn)</p>
             </div>
 
             <div className="space-y-4 pt-4">
@@ -400,22 +384,16 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                   className="text-center text-2xl font-bold h-14"
                 />
                 <p className="text-xs text-muted-foreground">
-                  {parseInt(totalTurns) || 1} round{parseInt(totalTurns) !== 1 ? 's' : ''} = {playerCount} players × {totalTurns} = {(parseInt(playerCount) || 0) * (parseInt(totalTurns) || 0)} total guesses
+                  {parseInt(totalTurns) || 1} round{parseInt(totalTurns) !== 1 ? "s" : ""} = {playerCount} players ×{" "}
+                  {totalTurns} = {(parseInt(playerCount) || 0) * (parseInt(totalTurns) || 0)} total guesses
                 </p>
               </div>
 
               <div className="flex gap-3 pt-4">
-                <Button
-                  onClick={() => setStep("mode")}
-                  variant="outline"
-                  className="flex-1 h-12"
-                >
+                <Button onClick={() => setStep("mode")} variant="outline" className="flex-1 h-12">
                   Back
                 </Button>
-                <Button
-                  onClick={handleTurnsSubmit}
-                  className="flex-1 h-12 bg-gradient-to-r from-primary to-secondary"
-                >
+                <Button onClick={handleTurnsSubmit} className="flex-1 h-12 bg-gradient-to-r from-primary to-secondary">
                   Next: Player Names
                 </Button>
               </div>
@@ -437,9 +415,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                 <h1 className="text-6xl font-bold bg-gradient-to-r from-primary via-secondary to-accent bg-[length:200%_200%] bg-clip-text text-transparent animate-gradient-shift">
                   GeoStess
                 </h1>
-                <p className="text-muted-foreground text-xl font-medium">
-                  Master geography through 5 exciting game modes
-                </p>
+                <p className="text-muted-foreground text-xl font-medium">Master geography with GeoStess</p>
                 <p className="text-sm text-muted-foreground/80">
                   Test your knowledge of locations, flags, and populations
                 </p>
@@ -469,47 +445,49 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                   >
                     Start Playing
                   </Button>
-                  <p className="text-xs text-muted-foreground">
-                    Next: Choose your game mode
-                  </p>
+                  <p className="text-xs text-muted-foreground">Next: Choose your game mode</p>
                 </div>
               </div>
 
               <div className="pt-2 space-y-2 text-sm text-muted-foreground border-t border-border pt-6">
                 <p className="font-semibold text-foreground">5 Game Modes:</p>
                 <ul className="text-left space-y-1.5 text-xs">
-                  <li>🗺️ <strong>Countries:</strong> Find countries on the world map</li>
-                  <li>🏙️ <strong>Cities:</strong> Locate major cities worldwide</li>
-                  <li>👥 <strong>Population Guess:</strong> Estimate country populations</li>
-                  <li>🏅 <strong>Population Rank:</strong> Guess world rankings</li>
-                  <li>🚩 <strong>Flag Recognition:</strong> Identify countries by flags</li>
-                  <li>🎓 <strong>Learning Mode:</strong> Practice with hints & feedback</li>
+                  <li>
+                    🗺️ <strong>Countries:</strong> Find countries on the world map
+                  </li>
+                  <li>
+                    🏙️ <strong>Cities:</strong> Locate major cities worldwide
+                  </li>
+                  <li>
+                    👥 <strong>Population Guess:</strong> Estimate country populations
+                  </li>
+                  <li>
+                    🏅 <strong>Population Rank:</strong> Guess world rankings
+                  </li>
+                  <li>
+                    🚩 <strong>Flag Recognition:</strong> Identify countries by flags
+                  </li>
+                  <li>
+                    🎓 <strong>Learning Mode:</strong> Practice with hints & feedback
+                  </li>
                 </ul>
-                
-                <div className="pt-4">
-                  <Link to="/statistics">
-                    <Button variant="outline" className="w-full gap-2">
-                      📊 View Statistics
-                    </Button>
-                  </Link>
-                </div>
               </div>
             </div>
           </Card>
-          
+
           {/* Scroll Down Arrow */}
-          <button 
+          <button
             onClick={handleToggleSeoContent}
             className="mt-12 animate-bounce hover:scale-110 transition-transform focus:outline-none"
             aria-label="Show more information"
           >
-            <svg 
-              className={`w-8 h-8 text-white/70 transition-transform duration-300 ${showSeoContent ? 'rotate-180' : ''}`}
-              fill="none" 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
-              strokeWidth="2" 
-              viewBox="0 0 24 24" 
+            <svg
+              className={`w-8 h-8 text-white/70 transition-transform duration-300 ${showSeoContent ? "rotate-180" : ""}`}
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              viewBox="0 0 24 24"
               stroke="currentColor"
             >
               <path d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
@@ -520,175 +498,206 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
         {/* SEO Content Section */}
         {showSeoContent && (
           <section ref={seoContentRef} className="max-w-4xl mx-auto py-16 space-y-12 animate-fade-in">
-          <article className="bg-card/80 backdrop-blur rounded-lg p-8 shadow-lg">
-            <h2 className="text-3xl font-bold mb-4 text-foreground">
-              Master World Geography with GeoStess
-            </h2>
-            <p className="text-muted-foreground mb-4">
-              GeoStess is the ultimate free online geography quiz game that challenges your knowledge of world locations. Whether you are a geography enthusiast, student, or teacher, our interactive game provides multiple engaging ways to learn and test your skills.
-            </p>
-            <p className="text-muted-foreground mb-4">
-              Play solo or compete with up to 10 friends in this educational geography challenge. Choose from four exciting game modes:
-            </p>
-            <ul className="space-y-2 text-muted-foreground ml-4">
-              <li><strong>🗺️ Countries:</strong> Locate over 230 countries and territories on the world map</li>
-              <li><strong>🏙️ Cities:</strong> Find major metropolitan areas from every continent with adjustable difficulty</li>
-              <li><strong>📊 Population Guess:</strong> Test your knowledge by estimating country populations</li>
-              <li><strong>🏆 Population Rank:</strong> Challenge yourself to guess where countries rank in global population</li>
-            </ul>
-          </article>
+            <article className="bg-card/80 backdrop-blur rounded-lg p-8 shadow-lg">
+              <h2 className="text-3xl font-bold mb-4 text-foreground">Master World Geography with GeoStess</h2>
+              <p className="text-muted-foreground mb-4">
+                GeoStess is the ultimate free online geography quiz game that challenges your knowledge of world
+                locations. Whether you are a geography enthusiast, student, or teacher, our interactive game provides
+                multiple engaging ways to learn and test your skills.
+              </p>
+              <p className="text-muted-foreground mb-4">
+                Play solo or compete with up to 10 friends in this educational geography challenge. Choose from four
+                exciting game modes:
+              </p>
+              <ul className="space-y-2 text-muted-foreground ml-4">
+                <li>
+                  <strong>🗺️ Countries:</strong> Locate over 230 countries and territories on the world map
+                </li>
+                <li>
+                  <strong>🏙️ Cities:</strong> Find major metropolitan areas from every continent with adjustable
+                  difficulty
+                </li>
+                <li>
+                  <strong>📊 Population Guess:</strong> Test your knowledge by estimating country populations
+                </li>
+                <li>
+                  <strong>🏆 Population Rank:</strong> Challenge yourself to guess where countries rank in global
+                  population
+                </li>
+              </ul>
+            </article>
 
-          {/* FAQ Section */}
-          <article className="bg-card/80 backdrop-blur rounded-lg p-8 shadow-lg">
-            <h2 className="text-3xl font-bold mb-6 text-foreground">
-              Frequently Asked Questions
-            </h2>
-            
-            <Accordion type="single" collapsible className="space-y-4">
-              <AccordionItem value="item-1" className="border rounded-lg px-6 bg-card/50">
-                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
-                  What is GeoStess?
-                </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground pt-2">
-                  GeoStess is a free online geography game where players compete to find countries and cities on an interactive world map. Test your geographical knowledge and compete with friends!
-                </AccordionContent>
-              </AccordionItem>
+            {/* FAQ Section */}
+            <article className="bg-card/80 backdrop-blur rounded-lg p-8 shadow-lg">
+              <h2 className="text-3xl font-bold mb-6 text-foreground">Frequently Asked Questions</h2>
 
-              <AccordionItem value="item-2" className="border rounded-lg px-6 bg-card/50">
-                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
-                  How do you play GeoStess?
-                </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground pt-2">
-                  To play GeoStess: 1) Select the number of players (1-10), 2) Choose between countries or cities mode, 3) Set the number of turns, 4) Take turns double-clicking on the map to guess locations. Points are awarded based on accuracy - closer guesses earn more points!
-                </AccordionContent>
-              </AccordionItem>
+              <Accordion type="single" collapsible className="space-y-4">
+                <AccordionItem value="item-1" className="border rounded-lg px-6 bg-card/50">
+                  <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                    What is GeoStess?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground pt-2">
+                    GeoStess is a free online geography game where players compete to find countries and cities on an
+                    interactive world map. Test your geographical knowledge and compete with friends!
+                  </AccordionContent>
+                </AccordionItem>
 
-              <AccordionItem value="item-3" className="border rounded-lg px-6 bg-card/50">
-                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
-                  Is GeoStess free to play?
-                </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground pt-2">
-                  Yes! GeoStess is completely free to play. No registration, no downloads, and no hidden costs. Just start playing and test your geography knowledge!
-                </AccordionContent>
-              </AccordionItem>
+                <AccordionItem value="item-2" className="border rounded-lg px-6 bg-card/50">
+                  <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                    How do you play GeoStess?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground pt-2">
+                    To play GeoStess: 1) Select the number of players (1-10), 2) Choose between countries or cities
+                    mode, 3) Set the number of turns, 4) Take turns double-clicking on the map to guess locations.
+                    Points are awarded based on accuracy - closer guesses earn more points!
+                  </AccordionContent>
+                </AccordionItem>
 
-              <AccordionItem value="item-4" className="border rounded-lg px-6 bg-card/50">
-                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
-                  Can I play GeoStess with friends?
-                </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground pt-2">
-                  Absolutely! GeoStess supports multiplayer mode with up to 10 players. Perfect for parties, classrooms, or friendly competitions to see who knows geography best!
-                </AccordionContent>
-              </AccordionItem>
+                <AccordionItem value="item-3" className="border rounded-lg px-6 bg-card/50">
+                  <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                    Is GeoStess free to play?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground pt-2">
+                    Yes! GeoStess is completely free to play. No registration, no downloads, and no hidden costs. Just
+                    start playing and test your geography knowledge!
+                  </AccordionContent>
+                </AccordionItem>
 
-              <AccordionItem value="item-5" className="border rounded-lg px-6 bg-card/50">
-                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
-                  What game modes are available in GeoStess?
-                </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground pt-2">
-                  GeoStess offers four exciting game modes: <strong>Countries</strong> mode where you locate countries on the world map, <strong>Cities</strong> mode where you find major cities around the globe with adjustable difficulty, <strong>Population Guess</strong> where you estimate country populations, and <strong>Population Rank</strong> where you guess where countries rank globally by population.
-                </AccordionContent>
-              </AccordionItem>
+                <AccordionItem value="item-4" className="border rounded-lg px-6 bg-card/50">
+                  <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                    Can I play GeoStess with friends?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground pt-2">
+                    Absolutely! GeoStess supports multiplayer mode with up to 10 players. Perfect for parties,
+                    classrooms, or friendly competitions to see who knows geography best!
+                  </AccordionContent>
+                </AccordionItem>
 
-              <AccordionItem value="item-6" className="border rounded-lg px-6 bg-card/50">
-                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
-                  Who created GeoStess?
-                </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground pt-2">
-                  GeoStess was created by <strong>Jessie and Esteve</strong> (Stess for short), two data enthusiasts passionate about geography and interactive learning. They built this game to make learning geography fun and engaging for everyone.
-                </AccordionContent>
-              </AccordionItem>
+                <AccordionItem value="item-5" className="border rounded-lg px-6 bg-card/50">
+                  <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                    What game modes are available in GeoStess?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground pt-2">
+                    GeoStess offers four exciting game modes: <strong>Countries</strong> mode where you locate countries
+                    on the world map, <strong>Cities</strong> mode where you find major cities around the globe with
+                    adjustable difficulty, <strong>Population Guess</strong> where you estimate country populations, and{" "}
+                    <strong>Population Rank</strong> where you guess where countries rank globally by population.
+                  </AccordionContent>
+                </AccordionItem>
 
-              <AccordionItem value="item-7" className="border rounded-lg px-6 bg-card/50">
-                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
-                  How is scoring calculated?
-                </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground pt-2">
-                  Your score is based on how close your guess is to the actual location. The closer you are, the more points you earn! Distance is measured in kilometers, and perfect guesses within the target radius earn maximum points.
-                </AccordionContent>
-              </AccordionItem>
+                <AccordionItem value="item-6" className="border rounded-lg px-6 bg-card/50">
+                  <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                    Who created GeoStess?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground pt-2">
+                    GeoStess was created by <strong>Jessie and Esteve</strong> (Stess for short), two data enthusiasts
+                    passionate about geography and interactive learning. They built this game to make learning geography
+                    fun and engaging for everyone.
+                  </AccordionContent>
+                </AccordionItem>
 
-              <AccordionItem value="item-8" className="border rounded-lg px-6 bg-card/50">
-                <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
-                  Can GeoStess be used in classrooms?
-                </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground pt-2">
-                  Yes! GeoStess is perfect for educational settings. Teachers can use it to make geography lessons interactive and engaging. The multiplayer mode encourages friendly competition and helps students learn world geography in a fun way.
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </article>
+                <AccordionItem value="item-7" className="border rounded-lg px-6 bg-card/50">
+                  <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                    How is scoring calculated?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground pt-2">
+                    Your score is based on how close your guess is to the actual location. The closer you are, the more
+                    points you earn! Distance is measured in kilometers, and perfect guesses within the target radius
+                    earn maximum points.
+                  </AccordionContent>
+                </AccordionItem>
 
-          {/* Benefits Section */}
-          <article className="bg-card/80 backdrop-blur rounded-lg p-8 shadow-lg">
-            <h2 className="text-3xl font-bold mb-4 text-foreground">
-              Why Play GeoStess?
-            </h2>
-            <ul className="space-y-3 text-muted-foreground">
-              <li className="flex items-start gap-2">
-                <span className="text-primary font-bold">✓</span>
-                <span><strong>Free Forever:</strong> No registration, subscriptions, or hidden fees</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-primary font-bold">✓</span>
-                <span><strong>Educational:</strong> Learn geography while having fun</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-primary font-bold">✓</span>
-                <span><strong>Multiplayer Fun:</strong> Play with friends and family</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-primary font-bold">✓</span>
-                <span><strong>Four Game Modes:</strong> Map-based and population challenges for varied gameplay</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-primary font-bold">✓</span>
-                <span><strong>Interactive Learning:</strong> Engaging way to improve world knowledge</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-primary font-bold">✓</span>
-                <span><strong>Classroom Ready:</strong> Perfect for teachers and students</span>
-              </li>
-            </ul>
-          </article>
+                <AccordionItem value="item-8" className="border rounded-lg px-6 bg-card/50">
+                  <AccordionTrigger className="text-lg font-semibold text-foreground hover:no-underline">
+                    Can GeoStess be used in classrooms?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground pt-2">
+                    Yes! GeoStess is perfect for educational settings. Teachers can use it to make geography lessons
+                    interactive and engaging. The multiplayer mode encourages friendly competition and helps students
+                    learn world geography in a fun way.
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
+            </article>
 
-          {/* Quiz Links Section */}
-          <article className="bg-card/80 backdrop-blur rounded-lg p-8">
-            <h2 className="text-2xl font-bold mb-4 text-foreground text-center">
-              Explore Our Quiz Modes
-            </h2>
-            <div className="grid md:grid-cols-2 gap-4">
-              <a 
-                href="/countries-quiz"
-                className="block p-4 border-2 border-primary/30 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
-              >
-                <h3 className="font-bold text-lg mb-1">🌍 Countries Quiz</h3>
-                <p className="text-sm text-muted-foreground">Locate 230+ countries on the world map</p>
-              </a>
-              <a 
-                href="/cities-quiz"
-                className="block p-4 border-2 border-primary/30 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
-              >
-                <h3 className="font-bold text-lg mb-1">🏙️ Cities Quiz</h3>
-                <p className="text-sm text-muted-foreground">Find major cities with adjustable difficulty</p>
-              </a>
-              <a 
-                href="/population-quiz"
-                className="block p-4 border-2 border-primary/30 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
-              >
-                <h3 className="font-bold text-lg mb-1">📊 Population Quiz</h3>
-                <p className="text-sm text-muted-foreground">Guess country populations accurately</p>
-              </a>
-              <a 
-                href="/rank-quiz"
-                className="block p-4 border-2 border-primary/30 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
-              >
-                <h3 className="font-bold text-lg mb-1">🏆 Rank Quiz</h3>
-                <p className="text-sm text-muted-foreground">Guess global population rankings</p>
-              </a>
-            </div>
-          </article>
-        </section>
+            {/* Benefits Section */}
+            <article className="bg-card/80 backdrop-blur rounded-lg p-8 shadow-lg">
+              <h2 className="text-3xl font-bold mb-4 text-foreground">Why Play GeoStess?</h2>
+              <ul className="space-y-3 text-muted-foreground">
+                <li className="flex items-start gap-2">
+                  <span className="text-primary font-bold">✓</span>
+                  <span>
+                    <strong>Free Forever:</strong> No registration, subscriptions, or hidden fees
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-primary font-bold">✓</span>
+                  <span>
+                    <strong>Educational:</strong> Learn geography while having fun
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-primary font-bold">✓</span>
+                  <span>
+                    <strong>Multiplayer Fun:</strong> Play with friends and family
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-primary font-bold">✓</span>
+                  <span>
+                    <strong>Four Game Modes:</strong> Map-based and population challenges for varied gameplay
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-primary font-bold">✓</span>
+                  <span>
+                    <strong>Interactive Learning:</strong> Engaging way to improve world knowledge
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-primary font-bold">✓</span>
+                  <span>
+                    <strong>Classroom Ready:</strong> Perfect for teachers and students
+                  </span>
+                </li>
+              </ul>
+            </article>
+
+            {/* Quiz Links Section */}
+            <article className="bg-card/80 backdrop-blur rounded-lg p-8">
+              <h2 className="text-2xl font-bold mb-4 text-foreground text-center">Explore Our Quiz Modes</h2>
+              <div className="grid md:grid-cols-2 gap-4">
+                <a
+                  href="/countries-quiz"
+                  className="block p-4 border-2 border-primary/30 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
+                >
+                  <h3 className="font-bold text-lg mb-1">🌍 Countries Quiz</h3>
+                  <p className="text-sm text-muted-foreground">Locate 230+ countries on the world map</p>
+                </a>
+                <a
+                  href="/cities-quiz"
+                  className="block p-4 border-2 border-primary/30 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
+                >
+                  <h3 className="font-bold text-lg mb-1">🏙️ Cities Quiz</h3>
+                  <p className="text-sm text-muted-foreground">Find major cities with adjustable difficulty</p>
+                </a>
+                <a
+                  href="/population-quiz"
+                  className="block p-4 border-2 border-primary/30 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
+                >
+                  <h3 className="font-bold text-lg mb-1">📊 Population Quiz</h3>
+                  <p className="text-sm text-muted-foreground">Guess country populations accurately</p>
+                </a>
+                <a
+                  href="/rank-quiz"
+                  className="block p-4 border-2 border-primary/30 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
+                >
+                  <h3 className="font-bold text-lg mb-1">🏆 Rank Quiz</h3>
+                  <p className="text-sm text-muted-foreground">Guess global population rankings</p>
+                </a>
+              </div>
+            </article>
+          </section>
         )}
       </main>
     </div>
