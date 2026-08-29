@@ -41,8 +41,8 @@ export const RankGuess = ({ country, onGuess, learningMode = false }: RankGuessP
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4 overflow-y-auto py-24">
-      <Card className="w-full max-w-2xl p-6 md:p-8 shadow-[var(--shadow-game)] my-auto">
+    <div className="flex min-h-[100dvh] items-center justify-center overflow-y-auto bg-gradient-to-br from-primary via-secondary to-accent px-3 pb-36 pt-24 sm:p-4 sm:py-24">
+      <Card className="my-auto w-full max-w-2xl p-4 shadow-[var(--shadow-game)] sm:p-6 md:p-8">
         <div className="space-y-4 md:space-y-6">
           {learningMode && (
             <div className="bg-accent/20 border border-accent rounded-lg p-3 text-center">

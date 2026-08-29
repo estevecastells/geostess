@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { geoEquirectangular, geoPath, type GeoProjection } from "d3-geo";
 import { feature } from "topojson-client";
 import world110m from "@/assets/countries-110m.json";
-import { MapPin, Target, ZoomIn, ZoomOut, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from "lucide-react";
+import { Target, ZoomIn, ZoomOut, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface MapViewProps {
@@ -14,12 +14,28 @@ interface MapViewProps {
     distance: number;
   } | null;
   showingResult: boolean;
+  disabled?: boolean;
+  instruction?: string;
 }
+
+const createBaseProjection = (width: number, height: number) => {
+  const horizontalPadding = Math.max(6, Math.min(18, width * 0.025));
+  const usableMapHeight = Math.min(height, width * 0.58);
+  const verticalOffset = Math.max(0, (height - usableMapHeight) / 2);
+
+  return geoEquirectangular().fitExtent(
+    [
+      [horizontalPadding, verticalOffset + 4],
+      [width - horizontalPadding, verticalOffset + usableMapHeight - 4],
+    ],
+    { type: "Sphere" } as any,
+  );
+};
 
 // Types for the imported topojson
 type Topology = Parameters<typeof feature>[0];
 
-export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showingResult }) => {
+export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showingResult, disabled = false, instruction }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 800, height: 450 });
   const [zoom, setZoom] = useState(1);
@@ -31,18 +47,21 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
   // Detect mobile device
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
+    const coarsePointer = window.matchMedia("(pointer: coarse)");
+    const checkMobile = () => setIsMobile(window.innerWidth < 768 || coarsePointer.matches);
     checkMobile();
     window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
+    coarsePointer.addEventListener?.('change', checkMobile);
+    return () => {
+      window.removeEventListener('resize', checkMobile);
+      coarsePointer.removeEventListener?.('change', checkMobile);
+    };
   }, []);
 
   // Keyboard navigation support
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (showingResult) return;
+      if (showingResult || disabled) return;
       
       const panAmount = 150 / zoom; // Increased pan speed based on zoom level
       
@@ -72,7 +91,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showingResult, zoom]);
+  }, [disabled, showingResult, zoom]);
 
   // Observe container size for responsive projection
   useEffect(() => {
@@ -145,22 +164,14 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
       }
       
       // Calculate the pan needed to center on the midpoint
-      const baseProjection = geoEquirectangular()
-        .fitSize([size.width, size.height], { type: "Sphere" } as any);
-      
-      const baseScale = baseProjection.scale();
-      const baseTranslate = baseProjection.translate();
+      const baseProjection = createBaseProjection(size.width, size.height);
       
       // Project the center point with the base projection
       const centerPoint = baseProjection([centerLng, centerLat]);
       
-      if (centerPoint && baseScale && baseTranslate) {
-        // Calculate how much we need to pan to center this point
-        const scaledCenterX = centerPoint[0] * targetZoom;
-        const scaledCenterY = centerPoint[1] * targetZoom;
-        
-        const panX = (size.width / 2) - scaledCenterX + (baseTranslate[0] * (targetZoom - 1));
-        const panY = (size.height / 2) - scaledCenterY + (baseTranslate[1] * (targetZoom - 1));
+      if (centerPoint) {
+        const panX = (size.width / 2 - centerPoint[0]) * targetZoom;
+        const panY = (size.height / 2 - centerPoint[1]) * targetZoom;
         
         setZoom(targetZoom);
         setPan({ x: panX, y: panY });
@@ -177,10 +188,12 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
   // Projection fitted to the container size with zoom
   const projection = useMemo<GeoProjection>(() => {
-    const proj = geoEquirectangular()
-      .fitSize([size.width, size.height], { type: "Sphere" } as any)
-      .scale((geoEquirectangular().fitSize([size.width, size.height], { type: "Sphere" } as any).scale() || 1) * zoom)
-      .translate([(size.width / 2) + pan.x, (size.height / 2) + pan.y]);
+    const base = createBaseProjection(size.width, size.height);
+    const baseScale = base.scale() || 1;
+    const baseTranslate = base.translate();
+    const proj = base
+      .scale(baseScale * zoom)
+      .translate([baseTranslate[0] + pan.x, baseTranslate[1] + pan.y]);
     return proj;
   }, [size.width, size.height, zoom, pan]);
 
@@ -188,7 +201,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
 
   // Handle both double-click and single tap on mobile
   const handleMapInteraction = (e: React.MouseEvent<SVGSVGElement> | React.TouchEvent<SVGSVGElement>) => {
-    if (showingResult) return;
+    if (showingResult || disabled) return;
     
     const svg = e.currentTarget;
     let clientX: number, clientY: number;
@@ -246,7 +259,6 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
   };
 
   const handleDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (isMobile) return; // Use tap on mobile
     handleMapInteraction(e);
   };
 
@@ -336,7 +348,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
   };
 
   const handleMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (showingResult) return;
+    if (showingResult || disabled) return;
     setUserInteracted(true);
     setIsDragging(true);
     setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
@@ -407,48 +419,50 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
       )}
       {/* Instructions - mobile-friendly */}
       {!showingResult && (
-        <div className="absolute top-2 md:top-4 left-2 md:left-4 z-20 bg-card/95 backdrop-blur px-3 md:px-4 py-1.5 md:py-2 rounded-lg shadow-lg border">
-          <p className="text-xs md:text-sm font-medium">
-            {isMobile ? 'Tap to place your guess' : 'Double-click to place your guess'}
+        <div className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full border bg-card/95 px-3 py-1.5 shadow-lg backdrop-blur md:bottom-auto md:left-4 md:top-4 md:translate-x-0 md:rounded-lg md:px-4 md:py-2">
+          <p className="text-[11px] font-semibold md:text-sm">
+            {instruction ?? (isMobile ? 'Tap the map to place your guess' : 'Double-click to place your guess')}
           </p>
         </div>
       )}
 
-      {/* Zoom Controls - larger on mobile */}
-      <div className="absolute top-2 md:top-4 right-2 md:right-4 z-20 flex flex-col gap-1.5 md:gap-2">
+      <div className="absolute right-2 top-2 z-20 flex flex-col gap-1.5 md:right-4 md:top-4 md:gap-2">
         <Button
           size="icon"
           variant="secondary"
           onClick={handleZoomIn}
-          className="shadow-lg h-10 w-10 md:h-9 md:w-9"
+          className="h-9 w-9 shadow-lg"
           disabled={zoom >= 10}
+          aria-label="Zoom in"
         >
-          <ZoomIn className="h-5 w-5 md:h-4 md:w-4" />
+          <ZoomIn className="h-4 w-4" />
         </Button>
         <Button
           size="icon"
           variant="secondary"
           onClick={handleZoomOut}
-          className="shadow-lg h-10 w-10 md:h-9 md:w-9"
+          className="h-9 w-9 shadow-lg"
           disabled={zoom <= 1}
+          aria-label="Zoom out"
         >
-          <ZoomOut className="h-5 w-5 md:h-4 md:w-4" />
+          <ZoomOut className="h-4 w-4" />
         </Button>
         {zoom !== 1 && (
           <Button
             size="icon"
             variant="secondary"
             onClick={handleReset}
-            className="shadow-lg h-10 w-10 md:h-9 md:w-9"
+            className="h-9 w-9 shadow-lg"
+            aria-label="Reset map view"
           >
-            <Target className="h-5 w-5 md:h-4 md:w-4" />
+            <Target className="h-4 w-4" />
           </Button>
         )}
       </div>
 
-      {/* Arrow Navigation Pad - larger on mobile */}
-      {!showingResult && (
-        <div className="absolute bottom-20 md:bottom-28 right-2 md:right-4 z-20">
+      {/* Desktop keyboard-style navigation. Mobile already supports drag and pinch. */}
+      {!showingResult && !disabled && (
+        <div className="absolute bottom-28 right-4 z-20 hidden lg:block">
           <div className="grid grid-cols-3 gap-0.5 md:gap-1 bg-card/95 backdrop-blur p-1.5 md:p-2 rounded-lg shadow-lg border">
             {/* Top row */}
             <div></div>
@@ -503,7 +517,7 @@ export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showing
       )}
 
       <svg
-        className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing touch-none"
+        className={`absolute inset-0 h-full w-full touch-none ${disabled ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing"}`}
         viewBox={`0 0 ${size.width} ${size.height}`}
         onDoubleClick={handleDoubleClick}
         onWheel={handleWheel}

@@ -49,6 +49,10 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
     }
   }, []);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [step]);
+
   const handleCountSubmit = () => {
     const count = parseInt(playerCount);
     if (count >= 1 && count <= 10) {
@@ -179,8 +183,8 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
 
   if (step === "names") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4">
-        <Card className="w-full max-w-md p-8 shadow-[var(--shadow-game)]">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-3 sm:p-4">
+        <Card className="w-full max-w-md p-5 shadow-[var(--shadow-game)] sm:p-8">
           <div className="space-y-6">
             <div className="text-center space-y-2">
               <h2 className="text-3xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
@@ -223,8 +227,8 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
 
   if (step === "mode") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4">
-        <Card className="w-full max-w-md p-8 shadow-[var(--shadow-game)]">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-3 sm:p-4">
+        <Card className="w-full max-w-md p-5 shadow-[var(--shadow-game)] sm:p-8">
           <div className="text-center space-y-6">
             <div className="space-y-2">
               <h2 className="text-3xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
@@ -360,8 +364,8 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
 
   if (step === "turns") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4">
-        <Card className="w-full max-w-md p-8 shadow-[var(--shadow-game)]">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-3 sm:p-4">
+        <Card className="w-full max-w-md p-5 shadow-[var(--shadow-game)] sm:p-8">
           <div className="text-center space-y-6">
             <div className="space-y-2">
               <h2 className="text-3xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
@@ -406,17 +410,17 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary via-secondary to-accent bg-[length:200%_200%] animate-gradient-shift">
-      <main className="container mx-auto px-4 py-8">
+    <div className="min-h-[100dvh] bg-gradient-to-br from-primary via-secondary to-accent bg-[length:200%_200%] animate-gradient-shift">
+      <main className="container mx-auto px-3 py-4 sm:px-4 sm:py-8">
         {/* Hero Section - Centered */}
-        <section ref={heroRef} className="flex flex-col items-center justify-center min-h-screen">
-          <Card className="w-full max-w-md p-10 shadow-[var(--shadow-game)] border-2 border-primary/20">
-            <div className="text-center space-y-8">
+        <section ref={heroRef} className="flex min-h-[100dvh] flex-col items-center justify-center py-4">
+          <Card className="w-full max-w-md border-2 border-primary/20 p-5 shadow-[var(--shadow-game)] sm:p-10">
+            <div className="space-y-6 text-center sm:space-y-8">
               <div className="space-y-3">
-                <h1 className="text-6xl font-bold bg-gradient-to-r from-primary via-secondary to-accent bg-[length:200%_200%] bg-clip-text text-transparent animate-gradient-shift">
+                <h1 className="text-5xl font-bold bg-gradient-to-r from-primary via-secondary to-accent bg-[length:200%_200%] bg-clip-text text-transparent animate-gradient-shift sm:text-6xl">
                   GeoStess
                 </h1>
-                <p className="text-muted-foreground text-xl font-medium">Master geography with GeoStess</p>
+                <p className="text-lg font-medium text-muted-foreground sm:text-xl">Master geography with GeoStess</p>
                 <p className="text-sm text-muted-foreground/80">
                   Test your knowledge of locations, flags, and populations
                 </p>
@@ -446,6 +450,11 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                   >
                     Start Playing
                   </Button>
+                  <Link to="/multiplayer" className="block">
+                    <Button variant="outline" size="lg" className="h-14 w-full border-2 bg-card/80 text-base font-bold">
+                      🌍 Play Online
+                    </Button>
+                  </Link>
                   <p className="text-xs text-muted-foreground">Next: Choose your game mode</p>
                 </div>
               </div>

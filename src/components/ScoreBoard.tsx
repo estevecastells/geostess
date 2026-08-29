@@ -25,14 +25,14 @@ export const ScoreBoard = ({ players, currentPlayerIndex }: ScoreBoardProps) => 
   ];
 
   return (
-    <div className="bg-card/95 backdrop-blur border-t p-2 md:p-3">
-      <div className="flex items-center justify-center gap-2 md:gap-6 flex-wrap">
+    <div className="shrink-0 border-t bg-card/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:p-3">
+      <div className="flex items-center justify-start gap-2 overflow-x-auto pb-0.5 sm:justify-center md:gap-6">
         {players.map((player, index) => {
           const color = playerColors[index % playerColors.length];
           return (
             <div
               key={player.name}
-              className={`flex items-center gap-2 md:gap-3 px-2 md:px-4 py-1.5 md:py-2 rounded-lg transition-all ${color.bg} border-2 ${color.border} ${
+              className={`flex shrink-0 items-center gap-2 rounded-lg border-2 px-2 py-1.5 transition-all md:gap-3 md:px-4 md:py-2 ${color.bg} ${color.border} ${
                 index === currentPlayerIndex
                   ? "shadow-lg scale-105"
                   : "opacity-70"

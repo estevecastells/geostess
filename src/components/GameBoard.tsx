@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { MapView } from "./MapView";
 import { ScoreBoard } from "./ScoreBoard";
-import { TurnIndicator } from "./TurnIndicator";
 import { PopulationGuess } from "./PopulationGuess";
 import { RankGuess } from "./RankGuess";
 import { FlagGuess } from "./FlagGuess";
@@ -35,6 +34,31 @@ interface GuessResult {
   points: number;
 }
 
+interface GameStatusBarProps {
+  currentRound: number;
+  totalTurns: number;
+  playerName: string;
+  learningMode: boolean;
+  onRestart: () => void;
+}
+
+const GameStatusBar = ({ currentRound, totalTurns, playerName, learningMode, onRestart }: GameStatusBarProps) => (
+  <div className="fixed inset-x-0 top-0 z-50 border-b bg-card/95 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] shadow-md backdrop-blur">
+    <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+      <div className="min-w-0">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          Round {currentRound} / {totalTurns}
+        </div>
+        <div className="truncate text-sm font-bold text-foreground">{playerName}&apos;s turn</div>
+        {learningMode && <div className="text-[11px] font-semibold text-accent">🎓 Learning Mode</div>}
+      </div>
+      <Button variant="outline" size="sm" onClick={onRestart} className="shrink-0">
+        Restart
+      </Button>
+    </div>
+  </div>
+);
+
 export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiusMultiplier, hideCountryName, learningMode, onRestart }: GameBoardProps) => {
   const [players, setPlayers] = useState<Player[]>(initialPlayers.map(p => ({ ...p, score: 0 })));
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
@@ -52,6 +76,10 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
 
   const isPopulationMode = gameMode === "population" || gameMode === "rank";
   const isFlagMode = gameMode === "flags";
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, []);
 
   useEffect(() => {
     if (isPopulationMode) {
@@ -317,9 +345,9 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     });
 
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4">
-        <div className="text-center space-y-6 bg-card p-12 rounded-xl shadow-[var(--shadow-game)]">
-          <h1 className="text-5xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4">
+        <div className="w-full max-w-lg space-y-6 rounded-xl bg-card p-6 text-center shadow-[var(--shadow-game)] sm:p-12">
+          <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent sm:text-5xl">
             Game Over!
           </h1>
           <div className="space-y-4">
@@ -332,7 +360,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           </div>
           <div className="space-y-2 pt-4">
             <p className="font-semibold">Final Scores:</p>
-            {players
+            {[...players]
               .sort((a, b) => b.score - a.score)
               .map((player, index) => (
                 <div key={player.name} className="flex justify-between px-8">
@@ -358,7 +386,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
   // For flag recognition mode
   if (isFlagMode && currentFlagCountry && !gameOver) {
     return (
-      <div className="relative min-h-screen">
+      <div className="relative min-h-[100dvh]">
         <FlagGuess 
           key={currentFlagCountry.name} 
           country={currentFlagCountry} 
@@ -366,21 +394,16 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           learningMode={learningMode}
         />
         
-        {/* Overlay info */}
-        <div className="fixed top-4 left-4 z-50 bg-card/95 backdrop-blur rounded-lg p-4 shadow-lg">
-          <div className="text-xs text-muted-foreground mb-1">Round {currentRound} / {totalTurns}</div>
-          <div className="text-sm font-bold">{players[currentPlayerIndex].name}'s turn</div>
-          {learningMode && <div className="text-xs text-accent-foreground mt-1">🎓 Learning Mode</div>}
-        </div>
-
-        <div className="fixed top-4 right-4 z-50">
-          <Button variant="outline" size="sm" onClick={onRestart}>
-            Restart
-          </Button>
-        </div>
+        <GameStatusBar
+          currentRound={currentRound}
+          totalTurns={totalTurns}
+          playerName={players[currentPlayerIndex].name}
+          learningMode={learningMode}
+          onRestart={onRestart}
+        />
 
         {isShowingResult && (
-          <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50">
+          <div className="absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-50 -translate-x-1/2">
             <Button
               onClick={handleNextTurn}
               size="lg"
@@ -392,7 +415,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
         )}
 
         {/* ScoreBoard at the bottom */}
-        <div className="fixed bottom-0 left-0 right-0 z-40">
+        <div className="fixed inset-x-0 bottom-0 z-40">
           <ScoreBoard players={players} currentPlayerIndex={currentPlayerIndex} />
         </div>
       </div>
@@ -403,7 +426,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
   if (isPopulationMode && currentPopulationCountry && !gameOver) {
     if (!isShowingResult) {
       return (
-        <div className="relative min-h-screen">
+        <div className="relative min-h-[100dvh]">
           {gameMode === "population" ? (
             <PopulationGuess 
               key={currentPopulationCountry.country} 
@@ -420,21 +443,16 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
             />
           )}
           
-          {/* Overlay info */}
-          <div className="fixed top-4 left-4 z-50 bg-card/95 backdrop-blur rounded-lg p-4 shadow-lg">
-            <div className="text-xs text-muted-foreground mb-1">Round {currentRound} / {totalTurns}</div>
-            <div className="text-sm font-bold">{players[currentPlayerIndex].name}'s turn</div>
-            {learningMode && <div className="text-xs text-foreground mt-1">🎓 Learning Mode</div>}
-          </div>
-
-          <div className="fixed top-4 right-4 z-50">
-            <Button variant="outline" size="sm" onClick={onRestart}>
-              Restart
-            </Button>
-          </div>
+          <GameStatusBar
+            currentRound={currentRound}
+            totalTurns={totalTurns}
+            playerName={players[currentPlayerIndex].name}
+            learningMode={learningMode}
+            onRestart={onRestart}
+          />
 
           {/* ScoreBoard at the bottom */}
-          <div className="fixed bottom-0 left-0 right-0 z-40">
+          <div className="fixed inset-x-0 bottom-0 z-40">
             <ScoreBoard players={players} currentPlayerIndex={currentPlayerIndex} />
           </div>
         </div>
@@ -442,7 +460,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     } else {
       // Show next turn button after guess
       return (
-        <div className="relative min-h-screen">
+        <div className="relative min-h-[100dvh]">
           {gameMode === "population" ? (
             <PopulationGuess 
               key={currentPopulationCountry.country} 
@@ -459,7 +477,15 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
             />
           )}
           
-          <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50">
+          <GameStatusBar
+            currentRound={currentRound}
+            totalTurns={totalTurns}
+            playerName={players[currentPlayerIndex].name}
+            learningMode={learningMode}
+            onRestart={onRestart}
+          />
+
+          <div className="absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-50 -translate-x-1/2">
             <Button
               onClick={handleNextTurn}
               size="lg"
@@ -470,7 +496,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           </div>
 
           {/* ScoreBoard at the bottom */}
-          <div className="fixed bottom-0 left-0 right-0 z-40">
+          <div className="fixed inset-x-0 bottom-0 z-40">
             <ScoreBoard players={players} currentPlayerIndex={currentPlayerIndex} />
           </div>
         </div>
@@ -480,39 +506,36 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
 
   // Original map-based gameplay
   return (
-    <div className="h-screen flex flex-col bg-map-bg">
-      <div className="flex items-center justify-between p-2 md:p-4 bg-card/95 backdrop-blur shadow-md">
-        <div className="flex items-center gap-2 md:gap-4">
-          <div className="px-2 md:px-4 py-1 md:py-2 bg-primary/10 rounded-lg border border-primary/30">
-            <div className="text-[10px] md:text-xs text-muted-foreground font-medium">Round</div>
-            <div className="text-lg md:text-2xl font-bold text-primary">{currentRound} / {totalTurns}</div>
-          </div>
+    <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-map-bg">
+      <header className="relative z-30 grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b bg-card/95 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] shadow-md backdrop-blur sm:gap-3 sm:p-2 lg:gap-4 lg:p-4">
+        <div className="rounded-lg border border-primary/30 bg-primary/10 px-2 py-1 text-center sm:px-3 sm:py-1.5 lg:px-4 lg:py-2">
+          <div className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">Round</div>
+          <div className="text-base font-extrabold leading-tight text-primary sm:text-2xl">{currentRound}/{totalTurns}</div>
         </div>
-        
+
         {currentLocation && (
-          <div className="flex-1 text-center px-2">
-            <div className="text-[10px] md:text-sm text-muted-foreground hidden md:block">Find:</div>
-            <div className="font-bold text-primary text-xs md:text-lg truncate">
-              {gameMode === "cities" && hideCountryName && 'name' in currentLocation
+          <div className="min-w-0 text-center">
+            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground sm:text-sm">
+              Find this {gameMode === "cities" ? "city" : "country"}
+            </div>
+            <div className="break-words text-base font-black leading-tight text-primary sm:text-2xl lg:text-3xl">
+              {gameMode === "cities" && hideCountryName && "name" in currentLocation
                 ? currentLocation.name
                 : currentLocation.displayName}
             </div>
+            <div className="truncate text-[11px] font-semibold text-foreground/70 sm:text-sm">
+              {players[currentPlayerIndex].name}&apos;s turn
+            </div>
           </div>
         )}
-        
-        <div className="flex items-center gap-2 md:gap-4">
-          <div className="text-xs md:text-base text-right">
-            <div className="text-[10px] md:text-xs text-muted-foreground hidden md:block">Current Turn:</div>
-            <div className="font-bold text-primary truncate max-w-[80px] md:max-w-none">{players[currentPlayerIndex].name}</div>
-          </div>
-          <Button variant="outline" size="sm" onClick={onRestart} className="h-8 md:h-9 text-xs md:text-sm px-2 md:px-4">
-            <span className="hidden sm:inline">Restart</span>
-            <span className="sm:hidden">↻</span>
-          </Button>
-        </div>
-      </div>
 
-      <div className="flex-1 relative">
+        <Button variant="outline" size="icon" onClick={onRestart} className="h-10 w-10 shrink-0 sm:h-11 sm:w-auto sm:px-4" aria-label="Restart game">
+          <span className="hidden sm:inline">Restart</span>
+          <span className="text-lg sm:hidden" aria-hidden="true">↻</span>
+        </Button>
+      </header>
+
+      <div className="relative min-h-0 flex-1">
         <MapView
           onMapClick={handleMapClick}
           lastGuess={lastGuess}
@@ -520,7 +543,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
         />
         
         {isShowingResult && lastGuess && (
-          <div className="absolute bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-10">
+          <div className="absolute bottom-4 left-1/2 z-30 -translate-x-1/2 sm:bottom-8">
             <Button
               onClick={handleNextTurn}
               size="lg"

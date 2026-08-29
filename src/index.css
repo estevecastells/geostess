@@ -121,8 +121,29 @@ All colors MUST be HSL.
     @apply border-border;
   }
 
+  html {
+    min-width: 320px;
+    min-height: 100%;
+    background: hsl(var(--background));
+  }
+
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+    min-width: 320px;
+    min-height: 100%;
+    overflow-x: hidden;
+    overscroll-behavior-y: none;
+  }
+
+  #root {
+    min-height: 100%;
+  }
+
+  button,
+  a,
+  input,
+  [role="button"] {
+    touch-action: manipulation;
   }
 }
 

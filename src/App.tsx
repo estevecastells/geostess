@@ -10,6 +10,7 @@ import CitiesQuiz from "./pages/CitiesQuiz";
 import PopulationQuiz from "./pages/PopulationQuiz";
 import RankQuiz from "./pages/RankQuiz";
 import Statistics from "./pages/Statistics";
+import Multiplayer from "./pages/Multiplayer";
 import { OfflineStatus } from "./components/OfflineStatus";
 
 const queryClient = new QueryClient();
@@ -24,6 +25,7 @@ const App = () => (
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/statistics" element={<Statistics />} />
+          <Route path="/multiplayer" element={<Multiplayer />} />
           <Route path="/countries-quiz" element={<CountriesQuiz />} />
           <Route path="/cities-quiz" element={<CitiesQuiz />} />
           <Route path="/population-quiz" element={<PopulationQuiz />} />

@@ -31,13 +31,13 @@ export default defineConfig(({ mode }) => ({
           {
             src: "/favicon.png",
             sizes: "512x512",
-            type: "image/jpeg",
+            type: "image/png",
             purpose: "any",
           },
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,svg,json,csv,txt}"],
+        globPatterns: ["**/*.{js,css,html,ico,svg,png,jpg,jpeg,webp,json,csv,txt}"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,

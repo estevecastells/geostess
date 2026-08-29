@@ -35,7 +35,7 @@ const Statistics = () => {
     : 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary via-secondary to-accent p-4 md:p-8">
+    <div className="min-h-[100dvh] bg-gradient-to-br from-primary via-secondary to-accent p-3 sm:p-4 md:p-8">
       <div className="container mx-auto max-w-6xl">
         <div className="flex items-center justify-between mb-8">
           <div>
