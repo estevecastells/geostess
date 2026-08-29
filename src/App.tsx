@@ -10,6 +10,7 @@ import CitiesQuiz from "./pages/CitiesQuiz";
 import PopulationQuiz from "./pages/PopulationQuiz";
 import RankQuiz from "./pages/RankQuiz";
 import Statistics from "./pages/Statistics";
+import { OfflineStatus } from "./components/OfflineStatus";
 
 const queryClient = new QueryClient();
 
@@ -18,6 +19,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <OfflineStatus />
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Index />} />
