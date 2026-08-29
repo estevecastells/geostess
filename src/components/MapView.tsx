@@ -1,10 +1,9 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   geoContains,
   geoGraticule10,
   geoInterpolate,
   geoPath,
-  type GeoProjection,
 } from "d3-geo";
 import { feature } from "topojson-client";
 import type { FeatureCollection, Geometry } from "geojson";
@@ -42,11 +41,19 @@ interface TouchGesture {
   startZoom: number;
 }
 
+interface MapViewState {
+  zoom: number;
+  pan: MapPan;
+}
+
 const WORLD = { type: "Sphere" } as const;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 8;
 
 type Topology = Parameters<typeof feature>[0];
+
+const topology = world110m as unknown as Topology;
+const COUNTRIES = feature(topology, topology.objects.countries) as FeatureCollection<Geometry>;
 
 export const MapView: React.FC<MapViewProps> = ({
   onMapClick,
@@ -63,13 +70,23 @@ export const MapView: React.FC<MapViewProps> = ({
   } | null>(null);
   const lastTouchAtRef = useRef(0);
   const framedResultRef = useRef("");
+  const touchGestureRef = useRef<TouchGesture | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
+  const pendingViewRef = useRef<MapViewState | null>(null);
+  const wheelIdleTimerRef = useRef<number | null>(null);
   const [size, setSize] = useState<MapSize>({ width: 800, height: 450 });
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState<MapPan>({ x: 0, y: 0 });
+  const [view, setView] = useState<MapViewState>({ zoom: 1, pan: { x: 0, y: 0 } });
   const [isDragging, setIsDragging] = useState(false);
+  const [isWheelZooming, setIsWheelZooming] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [touchGesture, setTouchGesture] = useState<TouchGesture | null>(null);
   const visualId = useId().replace(/:/g, "");
+  const { pan, zoom } = view;
+
+  const cancelScheduledView = useCallback(() => {
+    if (animationFrameRef.current !== null) cancelAnimationFrame(animationFrameRef.current);
+    animationFrameRef.current = null;
+    pendingViewRef.current = null;
+  }, []);
 
   useEffect(() => {
     const coarsePointer = window.matchMedia("(pointer: coarse)");
@@ -82,6 +99,11 @@ export const MapView: React.FC<MapViewProps> = ({
       coarsePointer.removeEventListener?.("change", checkMobile);
     };
   }, []);
+
+  useEffect(() => () => {
+    cancelScheduledView();
+    if (wheelIdleTimerRef.current !== null) window.clearTimeout(wheelIdleTimerRef.current);
+  }, [cancelScheduledView]);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -101,30 +123,31 @@ export const MapView: React.FC<MapViewProps> = ({
   useEffect(() => {
     if (!showingResult) {
       framedResultRef.current = "";
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
+      cancelScheduledView();
+      setView({ zoom: 1, pan: { x: 0, y: 0 } });
     }
-  }, [showingResult]);
-
-  const countries = useMemo(() => {
-    const topology = world110m as unknown as Topology;
-    return feature(topology, topology.objects.countries) as FeatureCollection<Geometry>;
-  }, []);
+  }, [cancelScheduledView, showingResult]);
 
   const baseProjection = useMemo(() => createMapProjection(size.width, size.height), [size.height, size.width]);
-
-  const projection = useMemo<GeoProjection>(() => {
-    const nextProjection = createMapProjection(size.width, size.height);
-    const baseScale = nextProjection.scale() || 1;
-    const baseTranslate = nextProjection.translate();
-    return nextProjection
-      .scale(baseScale * zoom)
-      .translate([baseTranslate[0] + pan.x, baseTranslate[1] + pan.y]);
-  }, [pan.x, pan.y, size.height, size.width, zoom]);
-
-  const pathGenerator = useMemo(() => geoPath(projection), [projection]);
+  const pathGenerator = useMemo(() => geoPath(baseProjection), [baseProjection]);
   const worldPath = useMemo(() => pathGenerator(WORLD) || undefined, [pathGenerator]);
   const graticulePath = useMemo(() => pathGenerator(geoGraticule10()) || undefined, [pathGenerator]);
+  const equatorPath = useMemo(
+    () => pathGenerator({ type: "LineString", coordinates: [[-180, 0], [180, 0]] }) || undefined,
+    [pathGenerator],
+  );
+  const countryPaths = useMemo(
+    () => COUNTRIES.features.map((country) => pathGenerator(country) || undefined),
+    [pathGenerator],
+  );
+  const countryPathElements = useMemo(
+    () => COUNTRIES.features.map((country, index) => (
+      <path key={country.id ?? index} d={countryPaths[index]} vectorEffect="non-scaling-stroke" />
+    )),
+    [countryPaths],
+  );
+  const baseTranslate = baseProjection.translate();
+  const cameraTransform = `translate(${baseTranslate[0] + pan.x} ${baseTranslate[1] + pan.y}) scale(${zoom}) translate(${-baseTranslate[0]} ${-baseTranslate[1]})`;
 
   useEffect(() => {
     if (!showingResult || !lastGuess) return;
@@ -140,60 +163,77 @@ export const MapView: React.FC<MapViewProps> = ({
     const midpoint = baseProjection(sphericalMidpoint);
     if (!midpoint) return;
 
-    const baseTranslate = baseProjection.translate();
+    const resultTranslate = baseProjection.translate();
     const targetPan = {
-      x: size.width / 2 - baseTranslate[0] - targetZoom * (midpoint[0] - baseTranslate[0]),
-      y: size.height / 2 - baseTranslate[1] - targetZoom * (midpoint[1] - baseTranslate[1]),
+      x: size.width / 2 - resultTranslate[0] - targetZoom * (midpoint[0] - resultTranslate[0]),
+      y: size.height / 2 - resultTranslate[1] - targetZoom * (midpoint[1] - resultTranslate[1]),
     };
-    setZoom(targetZoom);
-    setPan(clampMapPan(targetPan, targetZoom, size));
-  }, [baseProjection, lastGuess, showingResult, size]);
+    cancelScheduledView();
+    setView({ zoom: targetZoom, pan: clampMapPan(targetPan, targetZoom, size) });
+  }, [baseProjection, cancelScheduledView, lastGuess, showingResult, size]);
 
   const resetView = () => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
+    cancelScheduledView();
+    setView({ zoom: 1, pan: { x: 0, y: 0 } });
+  };
+
+  const scheduleView = (nextView: MapViewState) => {
+    pendingViewRef.current = nextView;
+    if (animationFrameRef.current !== null) return;
+
+    animationFrameRef.current = requestAnimationFrame(() => {
+      animationFrameRef.current = null;
+      const pendingView = pendingViewRef.current;
+      pendingViewRef.current = null;
+      if (pendingView) setView(pendingView);
+    });
+  };
+
+  const calculateZoomView = (
+    currentView: MapViewState,
+    nextZoom: number,
+    anchor = { x: size.width / 2, y: size.height / 2 },
+  ): MapViewState => {
+    const constrainedZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextZoom));
+    if (constrainedZoom === currentView.zoom) return currentView;
+
+    const basePoint = [
+      baseTranslate[0] + (anchor.x - baseTranslate[0] - currentView.pan.x) / currentView.zoom,
+      baseTranslate[1] + (anchor.y - baseTranslate[1] - currentView.pan.y) / currentView.zoom,
+    ];
+    const nextPan = {
+      x: anchor.x - baseTranslate[0] - constrainedZoom * (basePoint[0] - baseTranslate[0]),
+      y: anchor.y - baseTranslate[1] - constrainedZoom * (basePoint[1] - baseTranslate[1]),
+    };
+
+    return { zoom: constrainedZoom, pan: clampMapPan(nextPan, constrainedZoom, size) };
   };
 
   const zoomTo = (nextZoom: number, anchor = { x: size.width / 2, y: size.height / 2 }) => {
-    const constrainedZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextZoom));
-    if (constrainedZoom === zoom) return;
-
-    const coordinateAtAnchor = projection.invert?.([anchor.x, anchor.y]);
-    const basePoint = coordinateAtAnchor ? baseProjection(coordinateAtAnchor) : null;
-    const baseTranslate = baseProjection.translate();
-    const nextPan = basePoint
-      ? {
-          x: anchor.x - baseTranslate[0] - constrainedZoom * (basePoint[0] - baseTranslate[0]),
-          y: anchor.y - baseTranslate[1] - constrainedZoom * (basePoint[1] - baseTranslate[1]),
-        }
-      : pan;
-
-    setZoom(constrainedZoom);
-    setPan(clampMapPan(nextPan, constrainedZoom, size));
+    cancelScheduledView();
+    setView(calculateZoomView(view, nextZoom, anchor));
   };
 
   const panBy = (x: number, y: number) => {
-    setPan((current) => clampMapPan({ x: current.x + x, y: current.y + y }, zoom, size));
+    setView((current) => ({
+      ...current,
+      pan: clampMapPan({ x: current.pan.x + x, y: current.pan.y + y }, current.zoom, size),
+    }));
   };
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (showingResult || disabled) return;
-      const panAmount = 100 / zoom;
-      if (event.key === "ArrowUp") panBy(0, panAmount);
-      else if (event.key === "ArrowDown") panBy(0, -panAmount);
-      else if (event.key === "ArrowLeft") panBy(panAmount, 0);
-      else if (event.key === "ArrowRight") panBy(-panAmount, 0);
-      else if (event.key === "+" || event.key === "=") zoomTo(zoom * 1.25);
-      else if (event.key === "-") zoomTo(zoom / 1.25);
-      else if (event.key === "0") resetView();
-      else return;
-      event.preventDefault();
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  });
+  const handleKeyDown = (event: React.KeyboardEvent<SVGSVGElement>) => {
+    if (showingResult || disabled) return;
+    const panAmount = 100 / zoom;
+    if (event.key === "ArrowUp") panBy(0, panAmount);
+    else if (event.key === "ArrowDown") panBy(0, -panAmount);
+    else if (event.key === "ArrowLeft") panBy(panAmount, 0);
+    else if (event.key === "ArrowRight") panBy(-panAmount, 0);
+    else if (event.key === "+" || event.key === "=") zoomTo(zoom * 1.25);
+    else if (event.key === "-") zoomTo(zoom / 1.25);
+    else if (event.key === "0") resetView();
+    else return;
+    event.preventDefault();
+  };
 
   const clientPointToSvg = (svg: SVGSVGElement, clientX: number, clientY: number) => {
     const point = svg.createSVGPoint();
@@ -212,7 +252,11 @@ export const MapView: React.FC<MapViewProps> = ({
     const point = clientPointToSvg(event.currentTarget, clientX, clientY);
     if (!point) return;
 
-    const coordinates = projection.invert?.([point.x, point.y]);
+    const basePoint: [number, number] = [
+      baseTranslate[0] + (point.x - baseTranslate[0] - pan.x) / zoom,
+      baseTranslate[1] + (point.y - baseTranslate[1] - pan.y) / zoom,
+    ];
+    const coordinates = baseProjection.invert?.(basePoint);
     if (!coordinates) return;
     const [rawLng, lat] = coordinates;
     if (!Number.isFinite(lat) || lat < -90 || lat > 90) return;
@@ -221,7 +265,7 @@ export const MapView: React.FC<MapViewProps> = ({
     while (lng > 180) lng -= 360;
     while (lng < -180) lng += 360;
 
-    const clickedCountry = countries.features.find((country) => geoContains(country, [lng, lat]));
+    const clickedCountry = COUNTRIES.features.find((country) => geoContains(country, [lng, lat]));
     const clickedCountryId = clickedCountry?.properties?.name as string | undefined;
     onMapClick(lat, lng, clickedCountryId);
   };
@@ -238,13 +282,16 @@ export const MapView: React.FC<MapViewProps> = ({
 
   const handleMouseMove = (event: React.MouseEvent<SVGSVGElement>) => {
     const gesture = mouseGestureRef.current;
-    if (!gesture || !isDragging) return;
+    if (!gesture) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const deltaX = ((event.clientX - gesture.position.x) * size.width) / Math.max(1, rect.width);
     const deltaY = ((event.clientY - gesture.position.y) * size.height) / Math.max(1, rect.height);
     if (Math.hypot(deltaX, deltaY) > 5) gesture.moved = true;
     if (!gesture.moved) return;
-    setPan(clampMapPan({ x: gesture.startPan.x + deltaX, y: gesture.startPan.y + deltaY }, zoom, size));
+    scheduleView({
+      zoom,
+      pan: clampMapPan({ x: gesture.startPan.x + deltaX, y: gesture.startPan.y + deltaY }, zoom, size),
+    });
   };
 
   const handleMouseUp = () => setIsDragging(false);
@@ -259,8 +306,16 @@ export const MapView: React.FC<MapViewProps> = ({
 
   const handleWheel = (event: React.WheelEvent<SVGSVGElement>) => {
     event.preventDefault();
+    setIsWheelZooming(true);
+    if (wheelIdleTimerRef.current !== null) window.clearTimeout(wheelIdleTimerRef.current);
+    wheelIdleTimerRef.current = window.setTimeout(() => setIsWheelZooming(false), 120);
     const point = clientPointToSvg(event.currentTarget, event.clientX, event.clientY);
-    zoomTo(zoom * (event.deltaY > 0 ? 0.88 : 1.14), point ? { x: point.x, y: point.y } : undefined);
+    const currentView = pendingViewRef.current ?? view;
+    scheduleView(calculateZoomView(
+      currentView,
+      currentView.zoom * (event.deltaY > 0 ? 0.88 : 1.14),
+      point ? { x: point.x, y: point.y } : undefined,
+    ));
   };
 
   const handleTouchStart = (event: React.TouchEvent<SVGSVGElement>) => {
@@ -274,7 +329,7 @@ export const MapView: React.FC<MapViewProps> = ({
         x: (event.touches[0].clientX + event.touches[1].clientX) / 2,
         y: (event.touches[0].clientY + event.touches[1].clientY) / 2,
       };
-      setTouchGesture({
+      touchGestureRef.current = {
         distance,
         fingerCount: 2,
         moved: false,
@@ -282,13 +337,13 @@ export const MapView: React.FC<MapViewProps> = ({
         startedAt: Date.now(),
         startPan: pan,
         startZoom: zoom,
-      });
+      };
       return;
     }
 
     if (event.touches.length === 1) {
       const touch = event.touches[0];
-      setTouchGesture({
+      touchGestureRef.current = {
         distance: 0,
         fingerCount: 1,
         moved: false,
@@ -296,11 +351,12 @@ export const MapView: React.FC<MapViewProps> = ({
         startedAt: Date.now(),
         startPan: pan,
         startZoom: zoom,
-      });
+      };
     }
   };
 
   const handleTouchMove = (event: React.TouchEvent<SVGSVGElement>) => {
+    const touchGesture = touchGestureRef.current;
     if (!touchGesture) return;
     const rect = event.currentTarget.getBoundingClientRect();
 
@@ -311,9 +367,8 @@ export const MapView: React.FC<MapViewProps> = ({
         event.touches[0].clientY - event.touches[1].clientY,
       );
       const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, touchGesture.startZoom * (distance / touchGesture.distance)));
-      setZoom(nextZoom);
-      setPan(clampMapPan(touchGesture.startPan, nextZoom, size));
-      setTouchGesture((current) => current ? { ...current, moved: true } : null);
+      touchGesture.moved = true;
+      scheduleView({ zoom: nextZoom, pan: clampMapPan(touchGesture.startPan, nextZoom, size) });
       return;
     }
 
@@ -323,12 +378,20 @@ export const MapView: React.FC<MapViewProps> = ({
       const deltaY = ((touch.clientY - touchGesture.position.y) * size.height) / Math.max(1, rect.height);
       if (Math.hypot(deltaX, deltaY) <= 8) return;
       setIsDragging(true);
-      setPan(clampMapPan({ x: touchGesture.startPan.x + deltaX, y: touchGesture.startPan.y + deltaY }, zoom, size));
-      setTouchGesture((current) => current ? { ...current, moved: true } : null);
+      touchGesture.moved = true;
+      scheduleView({
+        zoom: touchGesture.startZoom,
+        pan: clampMapPan(
+          { x: touchGesture.startPan.x + deltaX, y: touchGesture.startPan.y + deltaY },
+          touchGesture.startZoom,
+          size,
+        ),
+      });
     }
   };
 
   const handleTouchEnd = (event: React.TouchEvent<SVGSVGElement>) => {
+    const touchGesture = touchGestureRef.current;
     if (!touchGesture) return;
     const shouldPlaceGuess =
       touchGesture.fingerCount === 1 &&
@@ -342,11 +405,21 @@ export const MapView: React.FC<MapViewProps> = ({
       placeGuess(event, touch.clientX, touch.clientY);
     }
     setIsDragging(false);
-    setTouchGesture(null);
+    touchGestureRef.current = null;
   };
 
-  const guessPoint = lastGuess ? projection([lastGuess.guessLng, lastGuess.guessLat]) : null;
-  const targetPoint = lastGuess ? projection([lastGuess.location.lng, lastGuess.location.lat]) : null;
+  const projectThroughCamera = (point: [number, number] | null): [number, number] | null => point
+    ? [
+        baseTranslate[0] + pan.x + zoom * (point[0] - baseTranslate[0]),
+        baseTranslate[1] + pan.y + zoom * (point[1] - baseTranslate[1]),
+      ]
+    : null;
+  const guessPoint = lastGuess
+    ? projectThroughCamera(baseProjection([lastGuess.guessLng, lastGuess.guessLat]) as [number, number] | null)
+    : null;
+  const targetPoint = lastGuess
+    ? projectThroughCamera(baseProjection([lastGuess.location.lng, lastGuess.location.lat]) as [number, number] | null)
+    : null;
   const resultRoute = lastGuess
     ? pathGenerator({
         type: "LineString",
@@ -435,6 +508,7 @@ export const MapView: React.FC<MapViewProps> = ({
         aria-label="Interactive world map"
         tabIndex={disabled ? -1 : 0}
         onClick={handleClick}
+        onKeyDown={handleKeyDown}
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
@@ -446,6 +520,10 @@ export const MapView: React.FC<MapViewProps> = ({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
+        onTouchCancel={() => {
+          setIsDragging(false);
+          touchGestureRef.current = null;
+        }}
         preserveAspectRatio="xMidYMid meet"
       >
         <defs>
@@ -480,6 +558,11 @@ export const MapView: React.FC<MapViewProps> = ({
         <rect width={size.width} height={size.height} fill={`url(#${visualId}-space)`} />
         <rect width={size.width} height={size.height} fill={`url(#${visualId}-stars)`} />
 
+        <g
+          transform={cameraTransform}
+          className={isDragging || isWheelZooming ? "map-camera map-camera--moving" : "map-camera"}
+          style={{ willChange: "transform" }}
+        >
         <path
           d={worldPath}
           fill={`url(#${visualId}-ocean)`}
@@ -487,6 +570,7 @@ export const MapView: React.FC<MapViewProps> = ({
           strokeWidth={1.5}
           filter={`url(#${visualId}-globe-shadow)`}
           data-testid="map-sphere"
+          className="map-globe-sphere"
         />
 
         <g clipPath={`url(#${visualId}-globe-clip)`}>
@@ -505,14 +589,13 @@ export const MapView: React.FC<MapViewProps> = ({
             strokeWidth={0.65}
             strokeLinejoin="round"
             filter={`url(#${visualId}-land-shadow)`}
+            className="map-land-mass"
           >
-            {countries.features.map((country, index) => (
-              <path key={country.id ?? index} d={pathGenerator(country) || undefined} vectorEffect="non-scaling-stroke" />
-            ))}
+            {countryPathElements}
           </g>
 
           <path
-            d={pathGenerator({ type: "LineString", coordinates: [[-180, 0], [180, 0]] }) || undefined}
+            d={equatorPath}
             fill="none"
             stroke="hsl(var(--map-grid-strong))"
             strokeWidth={0.9}
@@ -521,40 +604,41 @@ export const MapView: React.FC<MapViewProps> = ({
             vectorEffect="non-scaling-stroke"
           />
 
-          {lastGuess && showingResult && guessPoint && targetPoint && (
-            <g>
-              {lastGuess.distance > 0 && (
-                <path
-                  d={resultRoute}
-                  fill="none"
-                  stroke="hsl(var(--map-route))"
-                  strokeWidth={2.5}
-                  strokeDasharray="7 7"
-                  strokeLinecap="round"
-                  vectorEffect="non-scaling-stroke"
-                  className="map-route-dash"
-                />
-              )}
-
-              <g transform={`translate(${targetPoint[0]} ${targetPoint[1]})`}>
-                <title>Correct location</title>
-                <circle r="30" fill="hsl(var(--success))" opacity={0.14} className="map-target-pulse" />
-                <circle r="16" fill="none" stroke="hsl(var(--success))" strokeWidth={2.5} opacity={0.75} />
-                <circle r="8" fill="hsl(var(--success))" stroke="white" strokeWidth={2.5} />
-                <circle r="2.5" fill="white" />
-              </g>
-
-              <g transform={`translate(${guessPoint[0]} ${guessPoint[1]})`}>
-                <title>Your guess</title>
-                <circle r="25" fill="hsl(var(--accent))" opacity={0.13} className="map-guess-pop" />
-                <circle r="12" fill="hsl(var(--accent))" stroke="white" strokeWidth={2.5} />
-                <path d="M -4 -4 L 4 4 M 4 -4 L -4 4" stroke="white" strokeWidth={2} strokeLinecap="round" />
-              </g>
-            </g>
+          {lastGuess && showingResult && lastGuess.distance > 0 && (
+            <path
+              d={resultRoute}
+              fill="none"
+              stroke="hsl(var(--map-route))"
+              strokeWidth={2.5}
+              strokeDasharray="7 7"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+              className="map-route-dash"
+            />
           )}
         </g>
 
         <path d={worldPath} fill="none" stroke="white" strokeWidth={0.8} opacity={0.25} vectorEffect="non-scaling-stroke" />
+        </g>
+
+        {lastGuess && showingResult && guessPoint && targetPoint && (
+          <g>
+            <g transform={`translate(${targetPoint[0]} ${targetPoint[1]})`}>
+              <title>Correct location</title>
+              <circle r="30" fill="hsl(var(--success))" opacity={0.14} className="map-target-pulse" />
+              <circle r="16" fill="none" stroke="hsl(var(--success))" strokeWidth={2.5} opacity={0.75} />
+              <circle r="8" fill="hsl(var(--success))" stroke="white" strokeWidth={2.5} />
+              <circle r="2.5" fill="white" />
+            </g>
+
+            <g transform={`translate(${guessPoint[0]} ${guessPoint[1]})`}>
+              <title>Your guess</title>
+              <circle r="25" fill="hsl(var(--accent))" opacity={0.13} className="map-guess-pop" />
+              <circle r="12" fill="hsl(var(--accent))" stroke="white" strokeWidth={2.5} />
+              <path d="M -4 -4 L 4 4 M 4 -4 L -4 4" stroke="white" strokeWidth={2} strokeLinecap="round" />
+            </g>
+          </g>
+        )}
       </svg>
 
       {lastGuess && showingResult && (

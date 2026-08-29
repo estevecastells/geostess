@@ -240,6 +240,11 @@ All colors MUST be HSL.
   animation: map-route-dash 1.4s linear infinite;
 }
 
+.map-camera--moving .map-globe-sphere,
+.map-camera--moving .map-land-mass {
+  filter: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .map-target-pulse,
   .map-guess-pop,

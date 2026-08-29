@@ -89,25 +89,26 @@ describe("MapView interactions", () => {
     render(<MapView onMapClick={vi.fn()} showingResult={false} />);
 
     await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    const map = screen.getByRole("application", { name: "Interactive world map" });
     expect(screen.getByLabelText("Map zoom 130 percent")).toHaveTextContent("130%");
     expect(screen.getByRole("button", { name: "Reset map view" })).toBeInTheDocument();
 
-    fireEvent.keyDown(window, { key: "ArrowRight" });
-    fireEvent.keyDown(window, { key: "+" });
+    fireEvent.keyDown(map, { key: "ArrowRight" });
+    fireEvent.keyDown(map, { key: "+" });
     expect(screen.getByLabelText("Map zoom 163 percent")).toBeInTheDocument();
 
-    fireEvent.keyDown(window, { key: "0" });
+    fireEvent.keyDown(map, { key: "0" });
     expect(screen.getByLabelText("Map zoom 100 percent")).toBeInTheDocument();
   });
 
-  it("zooms around the pointer with the wheel", () => {
+  it("zooms around the pointer with the wheel", async () => {
     render(<MapView onMapClick={vi.fn()} showingResult={false} />);
     const map = screen.getByRole("application", { name: "Interactive world map" });
 
     fireEvent.wheel(map, { clientX: 300, clientY: 180, deltaY: -100 });
-    expect(screen.getByLabelText("Map zoom 114 percent")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Map zoom 114 percent")).toBeInTheDocument());
     fireEvent.wheel(map, { clientX: 300, clientY: 180, deltaY: 100 });
-    expect(screen.getByLabelText("Map zoom 100 percent")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Map zoom 100 percent")).toBeInTheDocument());
   });
 
   it("treats a drag as navigation rather than a guess", () => {
@@ -123,7 +124,25 @@ describe("MapView interactions", () => {
     expect(onMapClick).not.toHaveBeenCalled();
   });
 
-  it("supports a mobile tap and pinch gesture", () => {
+  it("moves a stable geography layer instead of rebuilding every country path", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<MapView onMapClick={vi.fn()} showingResult={false} />);
+    const map = screen.getByRole("application", { name: "Interactive world map" });
+    const camera = container.querySelector(".map-camera");
+    const firstCountry = container.querySelector(".map-land-mass path");
+    const countryPathBefore = firstCountry?.getAttribute("d");
+    const cameraBefore = camera?.getAttribute("transform");
+
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.mouseDown(map, { button: 0, clientX: 400, clientY: 225 });
+    fireEvent.mouseMove(map, { clientX: 500, clientY: 260 });
+    fireEvent.mouseUp(map);
+
+    await waitFor(() => expect(camera?.getAttribute("transform")).not.toBe(cameraBefore));
+    expect(firstCountry?.getAttribute("d")).toBe(countryPathBefore);
+  });
+
+  it("supports a mobile tap and pinch gesture", async () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 390, writable: true });
     const onMapClick = vi.fn();
     render(<MapView onMapClick={onMapClick} showingResult={false} />);
@@ -141,7 +160,7 @@ describe("MapView interactions", () => {
     fireEvent.touchMove(map, {
       touches: [{ clientX: 250, clientY: 200 }, { clientX: 550, clientY: 200 }],
     });
-    expect(screen.getByLabelText("Map zoom 150 percent")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Map zoom 150 percent")).toBeInTheDocument());
     fireEvent.touchEnd(map, { changedTouches: [] });
   });
 
@@ -153,7 +172,7 @@ describe("MapView interactions", () => {
     expect(screen.getByText("Wait for your turn")).toBeInTheDocument();
     expect(map).toHaveAttribute("tabindex", "-1");
     fireEvent.click(map, { clientX: 400, clientY: 225 });
-    fireEvent.keyDown(window, { key: "+" });
+    fireEvent.keyDown(map, { key: "+" });
     expect(onMapClick).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Map zoom 100 percent")).toBeInTheDocument();
   });
