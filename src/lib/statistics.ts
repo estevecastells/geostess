@@ -57,16 +57,30 @@ const defaultStats: GameStatistics = {
   perfectScores: 0,
 };
 
+const createDefaultStats = (): GameStatistics => ({
+  ...defaultStats,
+  gamesByMode: { ...defaultStats.gamesByMode },
+  averageScoreByMode: { ...defaultStats.averageScoreByMode },
+  totalScoreByMode: { ...defaultStats.totalScoreByMode },
+});
+
 export const getStatistics = (): GameStatistics => {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
-      return { ...defaultStats, ...JSON.parse(stored) };
+      const parsed = JSON.parse(stored) as Partial<GameStatistics>;
+      return {
+        ...createDefaultStats(),
+        ...parsed,
+        gamesByMode: { ...defaultStats.gamesByMode, ...parsed.gamesByMode },
+        averageScoreByMode: { ...defaultStats.averageScoreByMode, ...parsed.averageScoreByMode },
+        totalScoreByMode: { ...defaultStats.totalScoreByMode, ...parsed.totalScoreByMode },
+      };
     }
   } catch (e) {
     console.error('Error reading statistics:', e);
   }
-  return defaultStats;
+  return createDefaultStats();
 };
 
 export const saveStatistics = (stats: GameStatistics): void => {
@@ -102,5 +116,5 @@ export const updateStatistics = (
 };
 
 export const resetStatistics = (): void => {
-  saveStatistics(defaultStats);
+  saveStatistics(createDefaultStats());
 };

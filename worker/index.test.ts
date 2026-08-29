@@ -1,0 +1,243 @@
+/// <reference types="@cloudflare/vitest-plugin/types" />
+
+import { SELF } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+
+interface Session {
+  code: string;
+  playerId: string;
+  token: string;
+}
+
+interface ApiResponse {
+  error?: string;
+  session?: Session;
+  room?: {
+    code: string;
+    status: "lobby" | "playing" | "finished";
+    phase: "lobby" | "question" | "result" | "finished";
+    mode: "countries" | "cities";
+    totalRounds: number;
+    radiusMultiplier: number;
+    hideCountryName: boolean;
+    currentRound: number;
+    currentPlayerId: string | null;
+    revision: number;
+    question: { label: string; instruction: string } | null;
+    result: { points: number; playerId: string; answer: string; distance: number } | null;
+    players: Array<{ id: string; name: string; score: number; isHost: boolean }>;
+    you: { id: string; isHost: boolean; isCurrentPlayer: boolean };
+  };
+}
+
+async function request(path: string, init: RequestInit = {}, token?: string) {
+  const response = await SELF.fetch(`https://geostess.test${path}`, {
+    ...init,
+    headers: {
+      ...(init.body ? { "content-type": "application/json" } : {}),
+      ...(token ? { "x-player-token": token } : {}),
+      ...init.headers,
+    },
+  });
+  return { response, body: (await response.json()) as ApiResponse };
+}
+
+async function createRoom(overrides: Record<string, unknown> = {}) {
+  const result = await request("/api/rooms", {
+    method: "POST",
+    body: JSON.stringify({ name: "Host", mode: "countries", totalRounds: 1, ...overrides }),
+  });
+  expect(result.response.status).toBe(201);
+  expect(result.body.session).toBeDefined();
+  return result.body as Required<Pick<ApiResponse, "session" | "room">>;
+}
+
+async function joinRoom(code: string, name = "Guest") {
+  const result = await request(`/api/rooms/${code}/join`, {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+  expect(result.response.status).toBe(201);
+  return result.body as Required<Pick<ApiResponse, "session" | "room">>;
+}
+
+describe("multiplayer Worker", () => {
+  it("creates a normalized room and returns security headers", async () => {
+    const { response, body } = await request("/api/rooms", {
+      method: "POST",
+      body: JSON.stringify({ name: "  Jessie   Test  ", mode: "countries", totalRounds: 99 }),
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(body.session?.code).toMatch(/^[A-Z2-9]{6}$/);
+    expect(body.session?.token).toBeTruthy();
+    expect(body.room).toMatchObject({
+      status: "lobby",
+      phase: "lobby",
+      mode: "countries",
+      totalRounds: 20,
+      currentRound: 1,
+      revision: 1,
+    });
+    expect(body.room?.players[0]).toMatchObject({ name: "Jessie Test", score: 0, isHost: true });
+    expect(body.room?.you).toMatchObject({ isHost: true, isCurrentPlayer: true });
+  });
+
+  it("validates room creation input", async () => {
+    const unsupported = await request("/api/rooms", {
+      method: "POST",
+      body: JSON.stringify({ name: "Player", mode: "flags", totalRounds: 5 }),
+    });
+    expect(unsupported.response.status).toBe(400);
+    expect(unsupported.body.error).toBe("This online game mode is not available yet.");
+
+    const longName = await request("/api/rooms", {
+      method: "POST",
+      body: JSON.stringify({ name: "x".repeat(25), mode: "countries" }),
+    });
+    expect(longName.response.status).toBe(400);
+    expect(longName.body.error).toMatch(/between 1 and 24/);
+
+    const invalidBody = await request("/api/rooms", {
+      method: "POST",
+      body: JSON.stringify([]),
+    });
+    expect(invalidBody.response.status).toBe(400);
+    expect(invalidBody.body.error).toBe("Invalid request body.");
+
+    const invalidJson = await request("/api/rooms", {
+      method: "POST",
+      body: "{",
+    });
+    expect(invalidJson.response.status).toBe(400);
+    expect(invalidJson.body.error).toBe("Invalid JSON body.");
+  });
+
+  it("supports a complete two-player countries match", async () => {
+    const host = await createRoom();
+    const guest = await joinRoom(host.session.code, "Guest");
+
+    const guestStart = await request(`/api/rooms/${host.session.code}/start`, { method: "POST" }, guest.session.token);
+    expect(guestStart.response.status).toBe(403);
+    expect(guestStart.body.error).toBe("Only the host can start the game.");
+
+    const started = await request(`/api/rooms/${host.session.code}/start`, { method: "POST" }, host.session.token);
+    expect(started.response.status).toBe(200);
+    expect(started.body.room).toMatchObject({ status: "playing", phase: "question", currentRound: 1 });
+    expect(started.body.room?.players).toHaveLength(2);
+    expect(started.body.room?.you.isCurrentPlayer).toBe(true);
+    const firstAnswer = started.body.room!.question!.label;
+
+    const outOfTurn = await request(
+      `/api/rooms/${host.session.code}/guess`,
+      { method: "POST", body: JSON.stringify({ lat: 0, lng: 0, clickedCountryId: firstAnswer }) },
+      guest.session.token,
+    );
+    expect(outOfTurn.response.status).toBe(403);
+    expect(outOfTurn.body.error).toBe("Wait for your turn.");
+
+    const hostGuess = await request(
+      `/api/rooms/${host.session.code}/guess`,
+      { method: "POST", body: JSON.stringify({ lat: 0, lng: 0, clickedCountryId: firstAnswer }) },
+      host.session.token,
+    );
+    expect(hostGuess.response.status).toBe(200);
+    expect(hostGuess.body.room?.phase).toBe("result");
+    expect(hostGuess.body.room?.result).toMatchObject({ playerId: host.session.playerId, points: 1000 });
+    expect(hostGuess.body.room?.players[0].score).toBe(1000);
+
+    const guestAdvance = await request(`/api/rooms/${host.session.code}/advance`, { method: "POST" }, guest.session.token);
+    expect(guestAdvance.response.status).toBe(403);
+
+    const secondTurn = await request(`/api/rooms/${host.session.code}/advance`, { method: "POST" }, host.session.token);
+    expect(secondTurn.body.room).toMatchObject({ phase: "question", currentRound: 1, currentPlayerId: guest.session.playerId });
+
+    const invalidCoordinates = await request(
+      `/api/rooms/${host.session.code}/guess`,
+      { method: "POST", body: JSON.stringify({ lat: 91, lng: 0 }) },
+      guest.session.token,
+    );
+    expect(invalidCoordinates.response.status).toBe(400);
+    expect(invalidCoordinates.body.error).toMatch(/valid location/);
+
+    const guestGuess = await request(
+      `/api/rooms/${host.session.code}/guess`,
+      { method: "POST", body: JSON.stringify({ lat: 0, lng: 0, clickedCountryId: "Definitely Wrong" }) },
+      guest.session.token,
+    );
+    expect(guestGuess.body.room?.result?.points).toBe(0);
+
+    const finished = await request(`/api/rooms/${host.session.code}/advance`, { method: "POST" }, host.session.token);
+    expect(finished.body.room).toMatchObject({ status: "finished", phase: "finished", question: null, result: null });
+
+    const lateJoin = await request(`/api/rooms/${host.session.code}/join`, {
+      method: "POST",
+      body: JSON.stringify({ name: "Late" }),
+    });
+    expect(lateJoin.response.status).toBe(409);
+    expect(lateJoin.body.error).toMatch(/already started/);
+  });
+
+  it("runs cities mode with expert labels and distance scoring", async () => {
+    const host = await createRoom({
+      mode: "cities",
+      totalRounds: 1,
+      radiusMultiplier: 2,
+      hideCountryName: true,
+    });
+    expect(host.room).toMatchObject({ mode: "cities", radiusMultiplier: 2, hideCountryName: true });
+
+    const started = await request(`/api/rooms/${host.session.code}/start`, { method: "POST" }, host.session.token);
+    expect(started.body.room?.question?.label).not.toContain(",");
+    expect(started.body.room?.question?.instruction).toMatch(/^Locate /);
+
+    const guessed = await request(
+      `/api/rooms/${host.session.code}/guess`,
+      { method: "POST", body: JSON.stringify({ lat: 41.3874, lng: 2.1686 }) },
+      host.session.token,
+    );
+    expect(guessed.response.status).toBe(200);
+    expect(guessed.body.room?.result?.distance).toBeGreaterThanOrEqual(0);
+    expect(guessed.body.room?.result?.points).toBeGreaterThanOrEqual(0);
+    expect(guessed.body.room?.result?.points).toBeLessThanOrEqual(1000);
+  });
+
+  it("authenticates reads and reports missing rooms and routes", async () => {
+    const host = await createRoom();
+
+    const unauthenticated = await request(`/api/rooms/${host.session.code}`);
+    expect(unauthenticated.response.status).toBe(401);
+    expect(unauthenticated.body.error).toMatch(/session/);
+
+    const authenticated = await request(`/api/rooms/${host.session.code}`, {}, host.session.token);
+    expect(authenticated.response.status).toBe(200);
+    expect(authenticated.body.room?.code).toBe(host.session.code);
+
+    const missing = await request("/api/rooms/ABC234/join", {
+      method: "POST",
+      body: JSON.stringify({ name: "Guest" }),
+    });
+    expect(missing.response.status).toBe(404);
+    expect(missing.body.error).toBe("Room not found.");
+
+    const unknown = await request(`/api/rooms/${host.session.code}/dance`, { method: "POST" }, host.session.token);
+    expect(unknown.response.status).toBe(404);
+    expect(unknown.body.error).toBe("API route not found.");
+  });
+
+  it("caps a lobby at ten players", async () => {
+    const host = await createRoom();
+    for (let player = 2; player <= 10; player += 1) {
+      await joinRoom(host.session.code, `Player ${player}`);
+    }
+
+    const full = await request(`/api/rooms/${host.session.code}/join`, {
+      method: "POST",
+      body: JSON.stringify({ name: "Player 11" }),
+    });
+    expect(full.response.status).toBe(409);
+    expect(full.body.error).toBe("This room is full.");
+  });
+});

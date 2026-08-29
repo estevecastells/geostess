@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { getLocations, GameMode, Location } from "@/data/locations";
 import { populationData, PopulationData } from "@/data/population";
 import { countries, Country } from "@/data/countries";
+import { calculateCityPoints, calculateCountryPoints, calculateDistance } from "@/lib/scoring";
 import { toast } from "sonner";
 
 interface Player {
@@ -143,59 +144,12 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     setIsShowingResult(false);
   };
 
-  const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number): number => {
-    // Haversine formula for accurate great-circle distance
-    const R = 6371; // Earth's radius in kilometers
-    const toRad = (deg: number) => (deg * Math.PI) / 180;
-    
-    const dLat = toRad(lat2 - lat1);
-    const dLng = toRad(lng2 - lng1);
-    
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(toRad(lat1)) *
-        Math.cos(toRad(lat2)) *
-        Math.sin(dLng / 2) *
-        Math.sin(dLng / 2);
-    
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    const distance = R * c;
-    
-    return Math.round(distance);
-  };
-
   const calculatePoints = (distance: number, clickedCountryId?: string): number => {
-    // For countries mode: hit or miss based on border detection
-    if (gameMode === "countries" && clickedCountryId) {
-      // If clicked country matches target country, full points
-      const targetCountryName = currentLocation?.name || currentLocation?.displayName;
-      if (clickedCountryId === targetCountryName) {
-        return 1000; // Perfect hit
-      } else {
-        return 0; // Miss - clicked wrong country
-      }
+    if (gameMode === "countries") {
+      const targetCountryName = currentLocation?.name || currentLocation?.displayName || "";
+      return calculateCountryPoints(clickedCountryId, targetCountryName);
     }
-    
-    // For cities mode: distance-based scoring with radius multiplier
-    // Adjust distances based on radius multiplier
-    // Lower multiplier = harder (requires closer guesses for same points)
-    const adjustedDistance = distance / radiusMultiplier;
-    
-    // Improved scoring system:
-    // Perfect guess (0-50km): 1000 points
-    // Very close (50-200km): 950-750 points
-    // Close (200-500km): 750-500 points
-    // Medium (500-1000km): 500-250 points
-    // Far (1000-2000km): 250-100 points
-    // Very far (2000+km): 100-0 points
-    
-    if (adjustedDistance < 50) return 1000;
-    if (adjustedDistance < 200) return Math.round(1000 - (adjustedDistance - 50) * (250 / 150));
-    if (adjustedDistance < 500) return Math.round(750 - (adjustedDistance - 200) * (250 / 300));
-    if (adjustedDistance < 1000) return Math.round(500 - (adjustedDistance - 500) * (250 / 500));
-    if (adjustedDistance < 2000) return Math.round(250 - (adjustedDistance - 1000) * (150 / 1000));
-    if (adjustedDistance < 5000) return Math.round(100 - (adjustedDistance - 2000) * (100 / 3000));
-    return 0;
+    return calculateCityPoints(distance, radiusMultiplier);
   };
 
   const handleMapClick = (lat: number, lng: number, clickedCountryId?: string) => {

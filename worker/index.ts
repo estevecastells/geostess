@@ -1,4 +1,5 @@
 import { getLocations, type GameMode, type Location } from "../src/data/locations";
+import { calculateCityPoints, calculateCountryPoints, calculateDistance } from "../src/lib/scoring";
 
 interface D1RunResult {
   success: boolean;
@@ -75,6 +76,12 @@ const SUPPORTED_MODES = new Set<GameMode>(["countries", "cities"]);
 const ROOM_LIMIT = 10;
 const MAX_BODY_BYTES = 16_384;
 
+class HttpError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 function json(data: unknown, status = 200) {
   return Response.json(data, {
     status,
@@ -91,23 +98,28 @@ function apiError(message: string, status = 400) {
 
 async function readJson(request: Request): Promise<Record<string, unknown>> {
   const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > MAX_BODY_BYTES) throw new Error("Request is too large.");
+  if (contentLength > MAX_BODY_BYTES) throw new HttpError("Request is too large.", 413);
 
-  const body = await request.json();
-  if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid request body.");
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    throw new HttpError("Invalid JSON body.", 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError("Invalid request body.", 400);
   return body as Record<string, unknown>;
 }
 
 function sanitizeName(value: unknown) {
-  if (typeof value !== "string") throw new Error("Enter a nickname.");
+  if (typeof value !== "string") throw new HttpError("Enter a nickname.", 400);
   const name = value.trim().replace(/\s+/g, " ");
-  if (name.length < 1 || name.length > 24) throw new Error("Nickname must be between 1 and 24 characters.");
+  if (name.length < 1 || name.length > 24) throw new HttpError("Nickname must be between 1 and 24 characters.", 400);
   return name;
 }
 
 function sanitizeCode(value: string) {
   const code = value.trim().toUpperCase();
-  if (!/^[A-Z2-9]{6}$/.test(code)) throw new Error("Room code must contain 6 letters or numbers.");
+  if (!/^[A-Z2-9]{6}$/.test(code)) throw new HttpError("Room code must contain 6 letters or numbers.", 400);
   return code;
 }
 
@@ -120,32 +132,6 @@ function clamp(value: unknown, min: number, max: number, fallback: number) {
   const number = Number(value);
   if (!Number.isFinite(number)) return fallback;
   return Math.min(max, Math.max(min, number));
-}
-
-function normalizeAnswer(value: string) {
-  return value.toLocaleLowerCase("en").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
-}
-
-function calculateDistance(lat1: number, lng1: number, lat2: number, lng2: number) {
-  const earthRadiusKm = 6371;
-  const toRad = (degrees: number) => (degrees * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return Math.round(earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-}
-
-function calculateCityPoints(distance: number, radiusMultiplier: number) {
-  const adjustedDistance = distance / radiusMultiplier;
-  if (adjustedDistance < 50) return 1000;
-  if (adjustedDistance < 200) return Math.round(1000 - (adjustedDistance - 50) * (250 / 150));
-  if (adjustedDistance < 500) return Math.round(750 - (adjustedDistance - 200) * (250 / 300));
-  if (adjustedDistance < 1000) return Math.round(500 - (adjustedDistance - 500) * (250 / 500));
-  if (adjustedDistance < 2000) return Math.round(250 - (adjustedDistance - 1000) * (150 / 1000));
-  if (adjustedDistance < 5000) return Math.round(100 - (adjustedDistance - 2000) * (100 / 3000));
-  return 0;
 }
 
 function selectQuestion(mode: "countries" | "cities", usedKeys: string[]) {
@@ -237,7 +223,7 @@ async function createRoom(request: Request, env: Env) {
   const body = await readJson(request);
   const name = sanitizeName(body.name);
   const mode = typeof body.mode === "string" ? (body.mode as GameMode) : "countries";
-  if (!SUPPORTED_MODES.has(mode)) throw new Error("This online game mode is not available yet.");
+  if (!SUPPORTED_MODES.has(mode)) throw new HttpError("This online game mode is not available yet.", 400);
 
   const totalRounds = Math.round(clamp(body.totalRounds, 1, 20, 5));
   const radiusMultiplier = clamp(body.radiusMultiplier, 0.5, 2, 1);
@@ -383,9 +369,7 @@ async function submitGuess(code: string, request: Request, env: Env) {
   const distance = calculateDistance(lat, lng, question.lat, question.lng);
   const points =
     room.mode === "countries"
-      ? clickedCountryId && normalizeAnswer(clickedCountryId) === normalizeAnswer(question.name)
-        ? 1000
-        : 0
+      ? calculateCountryPoints(clickedCountryId, question.name)
       : calculateCityPoints(distance, room.radius_multiplier);
   const turnNumber = (room.current_round - 1) * ROOM_LIMIT + room.current_player_index;
   const answerId = crypto.randomUUID();
@@ -506,7 +490,7 @@ export default {
         return await handleApi(request, env);
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unexpected server error.";
-        return apiError(message, message.includes("not found") ? 404 : 500);
+        return apiError(message, error instanceof HttpError ? error.status : 500);
       }
     }
     return env.ASSETS.fetch(request);

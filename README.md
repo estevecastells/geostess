@@ -59,8 +59,21 @@ The database migration is only needed for online room development. All five loca
 | `npm run build` | Create the production client and Worker build |
 | `npm run preview` | Run the production build locally |
 | `npm run lint` | Check the code with ESLint |
+| `npm test` | Run the browser-side and multiplayer Worker test suites |
+| `npm run test:watch` | Run browser-side tests in watch mode |
+| `npm run test:coverage` | Run browser-side tests and enforce coverage thresholds |
+| `npm run test:worker` | Run the multiplayer API tests with a local D1 database |
+| `npm run test:all` | Run coverage checks followed by Worker tests |
 | `npm run db:generate` | Generate a migration after changing the Drizzle schema |
 | `npm run db:migrate:local` | Apply D1 migrations to the local database |
+
+## Testing
+
+GeoStess uses Vitest for browser-side logic and component tests, plus Cloudflare's Vitest integration for the multiplayer Worker.
+
+Coverage reports are written to `coverage/` in text, HTML, and LCOV formats. The suite enforces minimum coverage thresholds for the main game logic and components.
+
+Worker tests run locally in Miniflare with an isolated D1 database. Migrations from `drizzle/` are applied automatically, so the tests never use the deployed database or the normal local development database.
 
 ## How it works
 
@@ -86,9 +99,10 @@ Issues and pull requests are welcome.
 
 1. Fork the repository and create a branch for your change.
 2. Keep changes focused and explain the reason for them.
-3. Test affected flows on both desktop and mobile when the interface changes.
-4. Run `npx tsc --noEmit` and `npm run build` before opening a pull request.
-5. Include screenshots for visual changes and note any database migration.
+3. Add or update tests when behavior changes.
+4. Test affected flows on both desktop and mobile when the interface changes.
+5. Run `npx tsc --noEmit`, `npm run test:all`, and `npm run build` before opening a pull request.
+6. Include screenshots for visual changes and note any database migration.
 
 Use the [issue tracker](https://github.com/estevecastells/geostess/issues) for bugs, feature proposals, or questions about contributing.
 
