@@ -124,14 +124,16 @@ describe("MapView interactions", () => {
     expect(onMapClick).not.toHaveBeenCalled();
   });
 
-  it("moves a stable geography layer instead of rebuilding every country path", async () => {
+  it("moves one stable geography layer instead of rebuilding country paths", async () => {
     const user = userEvent.setup();
     const { container } = render(<MapView onMapClick={vi.fn()} showingResult={false} />);
     const map = screen.getByRole("application", { name: "Interactive world map" });
     const camera = container.querySelector(".map-camera");
-    const firstCountry = container.querySelector(".map-land-mass path");
-    const countryPathBefore = firstCountry?.getAttribute("d");
+    const countryLayer = container.querySelector(".map-land-mass");
+    const countryPathBefore = countryLayer?.getAttribute("d");
     const cameraBefore = camera?.getAttribute("transform");
+
+    expect(container.querySelectorAll(".map-land-mass")).toHaveLength(1);
 
     await user.click(screen.getByRole("button", { name: "Zoom in" }));
     fireEvent.mouseDown(map, { button: 0, clientX: 400, clientY: 225 });
@@ -139,7 +141,7 @@ describe("MapView interactions", () => {
     fireEvent.mouseUp(map);
 
     await waitFor(() => expect(camera?.getAttribute("transform")).not.toBe(cameraBefore));
-    expect(firstCountry?.getAttribute("d")).toBe(countryPathBefore);
+    expect(countryLayer?.getAttribute("d")).toBe(countryPathBefore);
   });
 
   it("supports a mobile tap and pinch gesture", async () => {
