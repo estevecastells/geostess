@@ -22,7 +22,7 @@ export default defineConfig({
       reportsDirectory: "./coverage",
       include: [
         "src/lib/{statistics,multiplayer,scoring}.ts",
-        "src/components/{PopulationGuess,RankGuess,FlagGuess,ScoreBoard,PlayerSetup,GameBoard,OfflineStatus}.tsx",
+        "src/components/{PopulationGuess,RankGuess,FlagGuess,ScoreBoard,PlayerSetup,GameBoard,OfflineStatus,MapView}.tsx",
       ],
       exclude: ["src/**/*.test.{ts,tsx}"],
       thresholds: {

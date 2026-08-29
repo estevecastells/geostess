@@ -1,0 +1,181 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MapView } from "./MapView";
+import { clampMapPan, createMapProjection, getResultZoom } from "./map-utils";
+
+const setSvgCoordinates = () => {
+  Object.defineProperty(SVGSVGElement.prototype, "createSVGPoint", {
+    configurable: true,
+    value: () => ({
+      x: 0,
+      y: 0,
+      matrixTransform() {
+        return { x: this.x, y: this.y };
+      },
+    }),
+  });
+  Object.defineProperty(SVGSVGElement.prototype, "getScreenCTM", {
+    configurable: true,
+    value: () => ({ inverse: () => ({}) }),
+  });
+  vi.spyOn(SVGSVGElement.prototype, "getBoundingClientRect").mockReturnValue({
+    bottom: 450,
+    height: 450,
+    left: 0,
+    right: 800,
+    top: 0,
+    width: 800,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  });
+};
+
+describe("world map geometry", () => {
+  it("fits a Natural Earth projection inside the requested frame", () => {
+    const projection = createMapProjection(800, 450);
+    const center = projection([0, 0]);
+    const north = projection([0, 80]);
+
+    expect(center?.[0]).toBeCloseTo(400, 0);
+    expect(center?.[1]).toBeCloseTo(225, 0);
+    expect(north?.[1]).toBeLessThan(center?.[1] ?? 0);
+  });
+
+  it("keeps the world in reach while panning", () => {
+    const size = { width: 800, height: 450 };
+    expect(clampMapPan({ x: 200, y: -200 }, 1, size)).toEqual({ x: 0, y: 0 });
+    expect(clampMapPan({ x: 1000, y: -1000 }, 2, size)).toEqual({ x: 464, y: -261 });
+  });
+
+  it.each([
+    [49, 7],
+    [199, 6],
+    [499, 4.75],
+    [999, 3.5],
+    [1999, 2.5],
+    [4999, 1.75],
+    [5000, 1.25],
+  ])("frames a %i km result at %s× zoom", (distance, expectedZoom) => {
+    expect(getResultZoom(distance)).toBe(expectedZoom);
+  });
+});
+
+describe("MapView interactions", () => {
+  beforeEach(() => {
+    setSvgCoordinates();
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024, writable: true });
+  });
+
+  it("renders the globe and places a desktop guess", () => {
+    const onMapClick = vi.fn();
+    render(<MapView onMapClick={onMapClick} showingResult={false} />);
+
+    expect(screen.getByTestId("map-sphere")).toHaveAttribute("d");
+    expect(screen.getByText("Click to guess · Drag to explore")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("application", { name: "Interactive world map" }), {
+      clientX: 400,
+      clientY: 225,
+    });
+    expect(onMapClick).toHaveBeenCalledOnce();
+    expect(onMapClick.mock.calls[0][0]).toBeCloseTo(0, 0);
+    expect(onMapClick.mock.calls[0][1]).toBeCloseTo(0, 0);
+  });
+
+  it("zooms, pans with the keyboard, and resets the view", async () => {
+    const user = userEvent.setup();
+    render(<MapView onMapClick={vi.fn()} showingResult={false} />);
+
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(screen.getByLabelText("Map zoom 130 percent")).toHaveTextContent("130%");
+    expect(screen.getByRole("button", { name: "Reset map view" })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "+" });
+    expect(screen.getByLabelText("Map zoom 163 percent")).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "0" });
+    expect(screen.getByLabelText("Map zoom 100 percent")).toBeInTheDocument();
+  });
+
+  it("zooms around the pointer with the wheel", () => {
+    render(<MapView onMapClick={vi.fn()} showingResult={false} />);
+    const map = screen.getByRole("application", { name: "Interactive world map" });
+
+    fireEvent.wheel(map, { clientX: 300, clientY: 180, deltaY: -100 });
+    expect(screen.getByLabelText("Map zoom 114 percent")).toBeInTheDocument();
+    fireEvent.wheel(map, { clientX: 300, clientY: 180, deltaY: 100 });
+    expect(screen.getByLabelText("Map zoom 100 percent")).toBeInTheDocument();
+  });
+
+  it("treats a drag as navigation rather than a guess", () => {
+    const onMapClick = vi.fn();
+    render(<MapView onMapClick={onMapClick} showingResult={false} />);
+    const map = screen.getByRole("application", { name: "Interactive world map" });
+
+    fireEvent.mouseDown(map, { button: 0, clientX: 400, clientY: 225 });
+    fireEvent.mouseMove(map, { clientX: 470, clientY: 250 });
+    fireEvent.mouseUp(map);
+    fireEvent.click(map, { clientX: 470, clientY: 250 });
+
+    expect(onMapClick).not.toHaveBeenCalled();
+  });
+
+  it("supports a mobile tap and pinch gesture", () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390, writable: true });
+    const onMapClick = vi.fn();
+    render(<MapView onMapClick={onMapClick} showingResult={false} />);
+    fireEvent(window, new Event("resize"));
+    const map = screen.getByRole("application", { name: "Interactive world map" });
+
+    expect(screen.getByText("Tap to guess · Pinch to zoom")).toBeInTheDocument();
+    fireEvent.touchStart(map, { touches: [{ clientX: 400, clientY: 225 }] });
+    fireEvent.touchEnd(map, { changedTouches: [{ clientX: 400, clientY: 225 }] });
+    expect(onMapClick).toHaveBeenCalledOnce();
+
+    fireEvent.touchStart(map, {
+      touches: [{ clientX: 300, clientY: 200 }, { clientX: 500, clientY: 200 }],
+    });
+    fireEvent.touchMove(map, {
+      touches: [{ clientX: 250, clientY: 200 }, { clientX: 550, clientY: 200 }],
+    });
+    expect(screen.getByLabelText("Map zoom 150 percent")).toBeInTheDocument();
+    fireEvent.touchEnd(map, { changedTouches: [] });
+  });
+
+  it("shows a custom instruction and blocks guesses when disabled", () => {
+    const onMapClick = vi.fn();
+    render(<MapView onMapClick={onMapClick} showingResult={false} disabled instruction="Wait for your turn" />);
+    const map = screen.getByRole("application", { name: "Interactive world map" });
+
+    expect(screen.getByText("Wait for your turn")).toBeInTheDocument();
+    expect(map).toHaveAttribute("tabindex", "-1");
+    fireEvent.click(map, { clientX: 400, clientY: 225 });
+    fireEvent.keyDown(window, { key: "+" });
+    expect(onMapClick).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Map zoom 100 percent")).toBeInTheDocument();
+  });
+
+  it("frames and explains a completed guess", async () => {
+    render(
+      <MapView
+        onMapClick={vi.fn()}
+        showingResult
+        lastGuess={{
+          location: { lat: 40.4168, lng: -3.7038 },
+          guessLat: 0,
+          guessLng: 20,
+          distance: 1234.6,
+        }}
+      />,
+    );
+
+    expect(screen.getByText("1,235 km")).toBeInTheDocument();
+    expect(screen.getByText("Correct location")).toBeInTheDocument();
+    expect(screen.getAllByText("Your guess").length).toBeGreaterThan(0);
+    expect(screen.getByText("Target")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Map zoom 250 percent")).toBeInTheDocument());
+  });
+});

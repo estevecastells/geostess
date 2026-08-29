@@ -1,9 +1,23 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { geoEquirectangular, geoPath, type GeoProjection } from "d3-geo";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  geoContains,
+  geoGraticule10,
+  geoInterpolate,
+  geoPath,
+  type GeoProjection,
+} from "d3-geo";
 import { feature } from "topojson-client";
+import type { FeatureCollection, Geometry } from "geojson";
 import world110m from "@/assets/countries-110m.json";
-import { Target, ZoomIn, ZoomOut, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from "lucide-react";
+import { LocateFixed, Minus, Plus, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  clampMapPan,
+  createMapProjection,
+  getResultZoom,
+  type MapPan,
+  type MapSize,
+} from "@/components/map-utils";
 
 interface MapViewProps {
   onMapClick: (lat: number, lng: number, clickedCountryId?: string) => void;
@@ -18,650 +32,537 @@ interface MapViewProps {
   instruction?: string;
 }
 
-const createBaseProjection = (width: number, height: number) => {
-  const horizontalPadding = Math.max(6, Math.min(18, width * 0.025));
-  const usableMapHeight = Math.min(height, width * 0.58);
-  const verticalOffset = Math.max(0, (height - usableMapHeight) / 2);
+interface TouchGesture {
+  distance: number;
+  fingerCount: number;
+  moved: boolean;
+  position: { x: number; y: number };
+  startedAt: number;
+  startPan: MapPan;
+  startZoom: number;
+}
 
-  return geoEquirectangular().fitExtent(
-    [
-      [horizontalPadding, verticalOffset + 4],
-      [width - horizontalPadding, verticalOffset + usableMapHeight - 4],
-    ],
-    { type: "Sphere" } as any,
-  );
-};
+const WORLD = { type: "Sphere" } as const;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 8;
 
-// Types for the imported topojson
 type Topology = Parameters<typeof feature>[0];
 
-export const MapView: React.FC<MapViewProps> = ({ onMapClick, lastGuess, showingResult, disabled = false, instruction }) => {
+export const MapView: React.FC<MapViewProps> = ({
+  onMapClick,
+  lastGuess,
+  showingResult,
+  disabled = false,
+  instruction,
+}) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [size, setSize] = useState({ width: 800, height: 450 });
+  const mouseGestureRef = useRef<{
+    moved: boolean;
+    position: { x: number; y: number };
+    startPan: MapPan;
+  } | null>(null);
+  const lastTouchAtRef = useRef(0);
+  const framedResultRef = useRef("");
+  const [size, setSize] = useState<MapSize>({ width: 800, height: 450 });
   const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [pan, setPan] = useState<MapPan>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [userInteracted, setUserInteracted] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [touchGesture, setTouchGesture] = useState<TouchGesture | null>(null);
+  const visualId = useId().replace(/:/g, "");
 
-  // Detect mobile device
   useEffect(() => {
     const coarsePointer = window.matchMedia("(pointer: coarse)");
     const checkMobile = () => setIsMobile(window.innerWidth < 768 || coarsePointer.matches);
     checkMobile();
-    window.addEventListener('resize', checkMobile);
-    coarsePointer.addEventListener?.('change', checkMobile);
+    window.addEventListener("resize", checkMobile);
+    coarsePointer.addEventListener?.("change", checkMobile);
     return () => {
-      window.removeEventListener('resize', checkMobile);
-      coarsePointer.removeEventListener?.('change', checkMobile);
+      window.removeEventListener("resize", checkMobile);
+      coarsePointer.removeEventListener?.("change", checkMobile);
     };
   }, []);
 
-  // Keyboard navigation support
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (showingResult || disabled) return;
-      
-      const panAmount = 150 / zoom; // Increased pan speed based on zoom level
-      
-      switch (e.key) {
-        case 'ArrowUp':
-          e.preventDefault();
-          setUserInteracted(true);
-          setPan(prev => ({ ...prev, y: prev.y + panAmount }));
-          break;
-        case 'ArrowDown':
-          e.preventDefault();
-          setUserInteracted(true);
-          setPan(prev => ({ ...prev, y: prev.y - panAmount }));
-          break;
-        case 'ArrowLeft':
-          e.preventDefault();
-          setUserInteracted(true);
-          setPan(prev => ({ ...prev, x: prev.x + panAmount }));
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          setUserInteracted(true);
-          setPan(prev => ({ ...prev, x: prev.x - panAmount }));
-          break;
-      }
-    };
+    const element = containerRef.current;
+    if (!element) return;
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [disabled, showingResult, zoom]);
-
-  // Observe container size for responsive projection
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const cr = entry.contentRect;
-        setSize({ width: Math.max(320, cr.width), height: Math.max(240, cr.height) });
-      }
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      setSize({
+        width: Math.max(320, entry.contentRect.width),
+        height: Math.max(240, entry.contentRect.height),
+      });
     });
-    ro.observe(el);
-    return () => ro.disconnect();
+    observer.observe(element);
+    return () => observer.disconnect();
   }, []);
 
-  // Reset zoom when turn changes
   useEffect(() => {
     if (!showingResult) {
+      framedResultRef.current = "";
       setZoom(1);
       setPan({ x: 0, y: 0 });
-      setUserInteracted(false);
     }
   }, [showingResult]);
 
-  // Auto-zoom when showing result (unless user has interacted)
-  useEffect(() => {
-    if (showingResult && lastGuess && !userInteracted) {
-      const { guessLat, guessLng, location } = lastGuess;
-      
-      // Calculate the distance between the two points in kilometers
-      const R = 6371; // Earth's radius in km
-      const toRad = (deg: number) => (deg * Math.PI) / 180;
-      const dLat = toRad(location.lat - guessLat);
-      const dLng = toRad(location.lng - guessLng);
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(toRad(guessLat)) *
-          Math.cos(toRad(location.lat)) *
-          Math.sin(dLng / 2) *
-          Math.sin(dLng / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      const distanceKm = R * c;
-      
-      // Calculate center point
-      const centerLat = (guessLat + location.lat) / 2;
-      const centerLng = (guessLng + location.lng) / 2;
-      
-      // Determine zoom level based on distance
-      // The goal is to show both points clearly with good framing
-      let targetZoom: number;
-      
-      if (distanceKm < 50) {
-        // Very close - zoom in a lot
-        targetZoom = 10;
-      } else if (distanceKm < 200) {
-        // Close - high zoom
-        targetZoom = 7;
-      } else if (distanceKm < 500) {
-        // Medium distance
-        targetZoom = 5;
-      } else if (distanceKm < 1000) {
-        // Far
-        targetZoom = 3.5;
-      } else if (distanceKm < 2000) {
-        // Very far
-        targetZoom = 2.5;
-      } else {
-        // Extremely far
-        targetZoom = 1.5;
-      }
-      
-      // Calculate the pan needed to center on the midpoint
-      const baseProjection = createBaseProjection(size.width, size.height);
-      
-      // Project the center point with the base projection
-      const centerPoint = baseProjection([centerLng, centerLat]);
-      
-      if (centerPoint) {
-        const panX = (size.width / 2 - centerPoint[0]) * targetZoom;
-        const panY = (size.height / 2 - centerPoint[1]) * targetZoom;
-        
-        setZoom(targetZoom);
-        setPan({ x: panX, y: panY });
-      }
-    }
-  }, [showingResult, lastGuess, userInteracted, size.width, size.height]);
-
-  // Prepare GeoJSON features from topojson
   const countries = useMemo(() => {
-    const topo = world110m as unknown as Topology;
-    const geo = feature(topo, (topo.objects as any).countries) as any;
-    return geo;
+    const topology = world110m as unknown as Topology;
+    return feature(topology, topology.objects.countries) as FeatureCollection<Geometry>;
   }, []);
 
-  // Projection fitted to the container size with zoom
+  const baseProjection = useMemo(() => createMapProjection(size.width, size.height), [size.height, size.width]);
+
   const projection = useMemo<GeoProjection>(() => {
-    const base = createBaseProjection(size.width, size.height);
-    const baseScale = base.scale() || 1;
-    const baseTranslate = base.translate();
-    const proj = base
+    const nextProjection = createMapProjection(size.width, size.height);
+    const baseScale = nextProjection.scale() || 1;
+    const baseTranslate = nextProjection.translate();
+    return nextProjection
       .scale(baseScale * zoom)
       .translate([baseTranslate[0] + pan.x, baseTranslate[1] + pan.y]);
-    return proj;
-  }, [size.width, size.height, zoom, pan]);
+  }, [pan.x, pan.y, size.height, size.width, zoom]);
 
-  const pathGen = useMemo(() => geoPath(projection), [projection]);
+  const pathGenerator = useMemo(() => geoPath(projection), [projection]);
+  const worldPath = useMemo(() => pathGenerator(WORLD) || undefined, [pathGenerator]);
+  const graticulePath = useMemo(() => pathGenerator(geoGraticule10()) || undefined, [pathGenerator]);
 
-  // Handle both double-click and single tap on mobile
-  const handleMapInteraction = (e: React.MouseEvent<SVGSVGElement> | React.TouchEvent<SVGSVGElement>) => {
-    if (showingResult || disabled) return;
-    
-    const svg = e.currentTarget;
-    let clientX: number, clientY: number;
-    
-    if ('changedTouches' in e && e.changedTouches.length > 0) {
-      // Touch event - use changedTouches for touchend
-      clientX = e.changedTouches[0].clientX;
-      clientY = e.changedTouches[0].clientY;
-    } else if ('touches' in e && e.touches.length > 0) {
-      // Touch event - use touches for touchstart/touchmove
-      clientX = e.touches[0].clientX;
-      clientY = e.touches[0].clientY;
-    } else {
-      // Mouse event
-      clientX = (e as React.MouseEvent).clientX;
-      clientY = (e as React.MouseEvent).clientY;
-    }
-    
-    const pt = svg.createSVGPoint();
-    pt.x = clientX;
-    pt.y = clientY;
-    const ctm = svg.getScreenCTM();
-    if (!ctm) return;
-    const inv = ctm.inverse();
-    const loc = pt.matrixTransform(inv);
+  useEffect(() => {
+    if (!showingResult || !lastGuess) return;
+    const resultKey = `${lastGuess.guessLat}:${lastGuess.guessLng}:${lastGuess.location.lat}:${lastGuess.location.lng}`;
+    if (framedResultRef.current === resultKey) return;
+    framedResultRef.current = resultKey;
 
-    const invCoords = projection.invert([loc.x, loc.y]);
-    if (!invCoords) return;
-    const [lng, lat] = invCoords;
+    const targetZoom = getResultZoom(lastGuess.distance);
+    const sphericalMidpoint = geoInterpolate(
+      [lastGuess.guessLng, lastGuess.guessLat],
+      [lastGuess.location.lng, lastGuess.location.lat],
+    )(0.5);
+    const midpoint = baseProjection(sphericalMidpoint);
+    if (!midpoint) return;
 
-    let normLng = lng;
-    while (normLng > 180) normLng -= 360;
-    while (normLng < -180) normLng += 360;
+    const baseTranslate = baseProjection.translate();
+    const targetPan = {
+      x: size.width / 2 - baseTranslate[0] - targetZoom * (midpoint[0] - baseTranslate[0]),
+      y: size.height / 2 - baseTranslate[1] - targetZoom * (midpoint[1] - baseTranslate[1]),
+    };
+    setZoom(targetZoom);
+    setPan(clampMapPan(targetPan, targetZoom, size));
+  }, [baseProjection, lastGuess, showingResult, size]);
 
-    // Find which country was clicked
-    let clickedCountryId: string | undefined;
-    if (countries?.features) {
-      const clickedCountry = countries.features.find((country: any) => {
-        const path = geoPath(projection);
-        const countryPath = path(country);
-        if (!countryPath) return false;
-        
-        // Use Canvas API to check if point is in path
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return false;
-        
-        const path2d = new Path2D(countryPath);
-        return ctx.isPointInPath(path2d, loc.x, loc.y);
-      });
-      clickedCountryId = clickedCountry?.properties?.name;
-    }
-
-    onMapClick(lat, normLng, clickedCountryId);
-  };
-
-  const handleDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    handleMapInteraction(e);
-  };
-
-  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
-    e.preventDefault();
-    setUserInteracted(true);
-    const delta = e.deltaY > 0 ? 0.9 : 1.1;
-    setZoom(prev => Math.max(1, Math.min(10, prev * delta)));
-  };
-
-  // Touch handling for mobile
-  const [touchStart, setTouchStart] = useState<{ dist: number; center: { x: number; y: number }; time: number; pos: { x: number; y: number }; fingerCount: number } | null>(null);
-
-  const handleTouchStart = (e: React.TouchEvent<SVGSVGElement>) => {
-    if (e.touches.length === 2) {
-      // Pinch to zoom
-      const dist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      const centerX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-      const centerY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-      setTouchStart({ dist, center: { x: centerX, y: centerY }, time: Date.now(), pos: { x: centerX, y: centerY }, fingerCount: 2 });
-    } else if (e.touches.length === 1) {
-      // Single touch - record starting position and time for tap vs drag detection
-      const touch = e.touches[0];
-      setTouchStart({ 
-        dist: 0, 
-        center: { x: touch.clientX, y: touch.clientY },
-        time: Date.now(),
-        pos: { x: touch.clientX, y: touch.clientY },
-        fingerCount: 1
-      });
-      setDragStart({ x: touch.clientX - pan.x, y: touch.clientY - pan.y });
-    }
-  };
-
-  const handleTouchMove = (e: React.TouchEvent<SVGSVGElement>) => {
-    if (e.touches.length === 2 && touchStart) {
-      // Pinch zoom
-      e.preventDefault();
-      setUserInteracted(true);
-      const dist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      const scale = dist / touchStart.dist;
-      setZoom(prev => Math.max(1, Math.min(10, prev * scale)));
-      setTouchStart({ ...touchStart, dist, fingerCount: 2 });
-    } else if (e.touches.length === 1 && touchStart) {
-      const touch = e.touches[0];
-      const dx = Math.abs(touch.clientX - touchStart.pos.x);
-      const dy = Math.abs(touch.clientY - touchStart.pos.y);
-      
-      // If moved more than 15px, consider it a drag
-      if (dx > 15 || dy > 15) {
-        setIsDragging(true);
-        setPan({ x: touch.clientX - dragStart.x, y: touch.clientY - dragStart.y });
-      }
-    }
-  };
-
-  const handleTouchEndMap = (e: React.TouchEvent<SVGSVGElement>) => {
-    if (!touchStart) {
-      setIsDragging(false);
-      return;
-    }
-
-    const touchDuration = Date.now() - touchStart.time;
-    
-    // Only register as tap if:
-    // - It was a single finger touch (not pinch zoom)
-    // - It was quick (< 250ms)
-    // - Didn't drag
-    // - Only one finger lifted
-    if (
-      touchStart.fingerCount === 1 &&
-      !isDragging && 
-      touchDuration < 250 && 
-      e.changedTouches.length === 1
-    ) {
-      handleMapInteraction(e);
-    }
-    
-    setIsDragging(false);
-    setTouchStart(null);
-  };
-
-  const handleMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (showingResult || disabled) return;
-    setUserInteracted(true);
-    setIsDragging(true);
-    setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
-  };
-
-  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (!isDragging) return;
-    setPan({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y });
-  };
-
-  const handleMouseUp = () => {
-    setIsDragging(false);
-  };
-
-  const handleZoomIn = () => {
-    setUserInteracted(true);
-    setZoom(prev => Math.min(10, prev * 1.3));
-  };
-
-  const handleZoomOut = () => {
-    setUserInteracted(true);
-    setZoom(prev => Math.max(1, prev / 1.3));
-  };
-
-  const handleReset = () => {
-    setUserInteracted(true);
+  const resetView = () => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
   };
 
-  const handlePan = (direction: 'up' | 'down' | 'left' | 'right') => {
-    setUserInteracted(true);
-    const panAmount = 150 / zoom; // Increased pan speed based on zoom level
-    
-    switch (direction) {
-      case 'up':
-        setPan(prev => ({ ...prev, y: prev.y + panAmount }));
-        break;
-      case 'down':
-        setPan(prev => ({ ...prev, y: prev.y - panAmount }));
-        break;
-      case 'left':
-        setPan(prev => ({ ...prev, x: prev.x + panAmount }));
-        break;
-      case 'right':
-        setPan(prev => ({ ...prev, x: prev.x - panAmount }));
-        break;
+  const zoomTo = (nextZoom: number, anchor = { x: size.width / 2, y: size.height / 2 }) => {
+    const constrainedZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextZoom));
+    if (constrainedZoom === zoom) return;
+
+    const coordinateAtAnchor = projection.invert?.([anchor.x, anchor.y]);
+    const basePoint = coordinateAtAnchor ? baseProjection(coordinateAtAnchor) : null;
+    const baseTranslate = baseProjection.translate();
+    const nextPan = basePoint
+      ? {
+          x: anchor.x - baseTranslate[0] - constrainedZoom * (basePoint[0] - baseTranslate[0]),
+          y: anchor.y - baseTranslate[1] - constrainedZoom * (basePoint[1] - baseTranslate[1]),
+        }
+      : pan;
+
+    setZoom(constrainedZoom);
+    setPan(clampMapPan(nextPan, constrainedZoom, size));
+  };
+
+  const panBy = (x: number, y: number) => {
+    setPan((current) => clampMapPan({ x: current.x + x, y: current.y + y }, zoom, size));
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (showingResult || disabled) return;
+      const panAmount = 100 / zoom;
+      if (event.key === "ArrowUp") panBy(0, panAmount);
+      else if (event.key === "ArrowDown") panBy(0, -panAmount);
+      else if (event.key === "ArrowLeft") panBy(panAmount, 0);
+      else if (event.key === "ArrowRight") panBy(-panAmount, 0);
+      else if (event.key === "+" || event.key === "=") zoomTo(zoom * 1.25);
+      else if (event.key === "-") zoomTo(zoom / 1.25);
+      else if (event.key === "0") resetView();
+      else return;
+      event.preventDefault();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  });
+
+  const clientPointToSvg = (svg: SVGSVGElement, clientX: number, clientY: number) => {
+    const point = svg.createSVGPoint();
+    point.x = clientX;
+    point.y = clientY;
+    const matrix = svg.getScreenCTM();
+    return matrix ? point.matrixTransform(matrix.inverse()) : null;
+  };
+
+  const placeGuess = (
+    event: React.MouseEvent<SVGSVGElement> | React.TouchEvent<SVGSVGElement>,
+    clientX: number,
+    clientY: number,
+  ) => {
+    if (showingResult || disabled) return;
+    const point = clientPointToSvg(event.currentTarget, clientX, clientY);
+    if (!point) return;
+
+    const coordinates = projection.invert?.([point.x, point.y]);
+    if (!coordinates) return;
+    const [rawLng, lat] = coordinates;
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90) return;
+
+    let lng = rawLng;
+    while (lng > 180) lng -= 360;
+    while (lng < -180) lng += 360;
+
+    const clickedCountry = countries.features.find((country) => geoContains(country, [lng, lat]));
+    const clickedCountryId = clickedCountry?.properties?.name as string | undefined;
+    onMapClick(lat, lng, clickedCountryId);
+  };
+
+  const handleMouseDown = (event: React.MouseEvent<SVGSVGElement>) => {
+    if (showingResult || disabled || event.button !== 0) return;
+    mouseGestureRef.current = {
+      moved: false,
+      position: { x: event.clientX, y: event.clientY },
+      startPan: pan,
+    };
+    setIsDragging(true);
+  };
+
+  const handleMouseMove = (event: React.MouseEvent<SVGSVGElement>) => {
+    const gesture = mouseGestureRef.current;
+    if (!gesture || !isDragging) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const deltaX = ((event.clientX - gesture.position.x) * size.width) / Math.max(1, rect.width);
+    const deltaY = ((event.clientY - gesture.position.y) * size.height) / Math.max(1, rect.height);
+    if (Math.hypot(deltaX, deltaY) > 5) gesture.moved = true;
+    if (!gesture.moved) return;
+    setPan(clampMapPan({ x: gesture.startPan.x + deltaX, y: gesture.startPan.y + deltaY }, zoom, size));
+  };
+
+  const handleMouseUp = () => setIsDragging(false);
+
+  const handleClick = (event: React.MouseEvent<SVGSVGElement>) => {
+    if (Date.now() - lastTouchAtRef.current < 500) return;
+    const gesture = mouseGestureRef.current;
+    mouseGestureRef.current = null;
+    if (gesture?.moved) return;
+    placeGuess(event, event.clientX, event.clientY);
+  };
+
+  const handleWheel = (event: React.WheelEvent<SVGSVGElement>) => {
+    event.preventDefault();
+    const point = clientPointToSvg(event.currentTarget, event.clientX, event.clientY);
+    zoomTo(zoom * (event.deltaY > 0 ? 0.88 : 1.14), point ? { x: point.x, y: point.y } : undefined);
+  };
+
+  const handleTouchStart = (event: React.TouchEvent<SVGSVGElement>) => {
+    if (showingResult || disabled) return;
+    if (event.touches.length === 2) {
+      const distance = Math.hypot(
+        event.touches[0].clientX - event.touches[1].clientX,
+        event.touches[0].clientY - event.touches[1].clientY,
+      );
+      const position = {
+        x: (event.touches[0].clientX + event.touches[1].clientX) / 2,
+        y: (event.touches[0].clientY + event.touches[1].clientY) / 2,
+      };
+      setTouchGesture({
+        distance,
+        fingerCount: 2,
+        moved: false,
+        position,
+        startedAt: Date.now(),
+        startPan: pan,
+        startZoom: zoom,
+      });
+      return;
+    }
+
+    if (event.touches.length === 1) {
+      const touch = event.touches[0];
+      setTouchGesture({
+        distance: 0,
+        fingerCount: 1,
+        moved: false,
+        position: { x: touch.clientX, y: touch.clientY },
+        startedAt: Date.now(),
+        startPan: pan,
+        startZoom: zoom,
+      });
     }
   };
 
-  const project = (lat: number, lng: number) => projection([lng, lat]);
+  const handleTouchMove = (event: React.TouchEvent<SVGSVGElement>) => {
+    if (!touchGesture) return;
+    const rect = event.currentTarget.getBoundingClientRect();
 
-  const guessXY = lastGuess ? project(lastGuess.guessLat, lastGuess.guessLng) : null;
-  const targetXY = lastGuess ? project(lastGuess.location.lat, lastGuess.location.lng) : null;
+    if (event.touches.length === 2 && touchGesture.fingerCount === 2) {
+      event.preventDefault();
+      const distance = Math.hypot(
+        event.touches[0].clientX - event.touches[1].clientX,
+        event.touches[0].clientY - event.touches[1].clientY,
+      );
+      const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, touchGesture.startZoom * (distance / touchGesture.distance)));
+      setZoom(nextZoom);
+      setPan(clampMapPan(touchGesture.startPan, nextZoom, size));
+      setTouchGesture((current) => current ? { ...current, moved: true } : null);
+      return;
+    }
+
+    if (event.touches.length === 1 && touchGesture.fingerCount === 1) {
+      const touch = event.touches[0];
+      const deltaX = ((touch.clientX - touchGesture.position.x) * size.width) / Math.max(1, rect.width);
+      const deltaY = ((touch.clientY - touchGesture.position.y) * size.height) / Math.max(1, rect.height);
+      if (Math.hypot(deltaX, deltaY) <= 8) return;
+      setIsDragging(true);
+      setPan(clampMapPan({ x: touchGesture.startPan.x + deltaX, y: touchGesture.startPan.y + deltaY }, zoom, size));
+      setTouchGesture((current) => current ? { ...current, moved: true } : null);
+    }
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent<SVGSVGElement>) => {
+    if (!touchGesture) return;
+    const shouldPlaceGuess =
+      touchGesture.fingerCount === 1 &&
+      !touchGesture.moved &&
+      Date.now() - touchGesture.startedAt < 350 &&
+      event.changedTouches.length === 1;
+
+    if (shouldPlaceGuess) {
+      const touch = event.changedTouches[0];
+      lastTouchAtRef.current = Date.now();
+      placeGuess(event, touch.clientX, touch.clientY);
+    }
+    setIsDragging(false);
+    setTouchGesture(null);
+  };
+
+  const guessPoint = lastGuess ? projection([lastGuess.guessLng, lastGuess.guessLat]) : null;
+  const targetPoint = lastGuess ? projection([lastGuess.location.lng, lastGuess.location.lat]) : null;
+  const resultRoute = lastGuess
+    ? pathGenerator({
+        type: "LineString",
+        coordinates: [
+          [lastGuess.guessLng, lastGuess.guessLat],
+          [lastGuess.location.lng, lastGuess.location.lat],
+        ],
+      }) || undefined
+    : undefined;
+
+  const interactionLabel = instruction ?? (isMobile ? "Tap to guess · Pinch to zoom" : "Click to guess · Drag to explore");
 
   return (
-    <div ref={containerRef} className="w-full h-full relative">
-      {/* Distance label - responsive positioning */}
-      {lastGuess && showingResult && (
-        <div className="absolute bottom-16 md:bottom-24 left-1/2 -translate-x-1/2 z-30">
-          <div className="px-4 md:px-6 py-2 md:py-3 rounded-lg border-2 border-primary bg-card/95 backdrop-blur text-foreground shadow-2xl">
-            <div className="text-center">
-              <div className="text-muted-foreground text-xs font-semibold">Distance</div>
-              <div className="text-primary text-xl md:text-2xl font-extrabold">{Math.round(lastGuess.distance)} km</div>
-            </div>
+    <div
+      ref={containerRef}
+      className="relative h-full w-full overflow-hidden bg-[hsl(var(--map-space))]"
+      data-testid="world-map"
+    >
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/20 to-transparent" />
+
+      {!showingResult && (
+        <div className="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-slate-950/75 px-3 py-1.5 text-white shadow-2xl backdrop-blur-md md:bottom-auto md:left-4 md:top-4 md:translate-x-0 md:px-4 md:py-2">
+          <div className="flex items-center gap-2 text-[11px] font-bold tracking-wide md:text-xs">
+            <LocateFixed className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+            <span>{interactionLabel}</span>
           </div>
         </div>
       )}
-      {/* Instructions - mobile-friendly */}
-      {!showingResult && (
-        <div className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full border bg-card/95 px-3 py-1.5 shadow-lg backdrop-blur md:bottom-auto md:left-4 md:top-4 md:translate-x-0 md:rounded-lg md:px-4 md:py-2">
-          <p className="text-[11px] font-semibold md:text-sm">
-            {instruction ?? (isMobile ? 'Tap the map to place your guess' : 'Double-click to place your guess')}
-          </p>
+
+      {lastGuess && showingResult && (
+        <div className="pointer-events-none absolute left-3 top-3 z-20 rounded-2xl border border-white/20 bg-slate-950/80 px-3.5 py-2.5 text-white shadow-2xl backdrop-blur-md md:left-4 md:top-4 md:px-5 md:py-3">
+          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-200/80">Distance</div>
+          <div className="mt-0.5 text-xl font-black tabular-nums md:text-2xl">{Math.round(lastGuess.distance).toLocaleString()} km</div>
         </div>
       )}
 
-      <div className="absolute right-2 top-2 z-20 flex flex-col gap-1.5 md:right-4 md:top-4 md:gap-2">
+      <div className="absolute right-2 top-2 z-20 flex items-center overflow-hidden rounded-xl border border-white/20 bg-slate-950/75 text-white shadow-2xl backdrop-blur-md md:right-4 md:top-4">
         <Button
           size="icon"
-          variant="secondary"
-          onClick={handleZoomIn}
-          className="h-9 w-9 shadow-lg"
-          disabled={zoom >= 10}
-          aria-label="Zoom in"
-        >
-          <ZoomIn className="h-4 w-4" />
-        </Button>
-        <Button
-          size="icon"
-          variant="secondary"
-          onClick={handleZoomOut}
-          className="h-9 w-9 shadow-lg"
-          disabled={zoom <= 1}
+          variant="ghost"
+          onClick={() => zoomTo(zoom / 1.3)}
+          className="h-10 w-10 rounded-none text-white hover:bg-white/15 hover:text-white"
+          disabled={zoom <= MIN_ZOOM}
           aria-label="Zoom out"
         >
-          <ZoomOut className="h-4 w-4" />
+          <Minus className="h-4 w-4" />
         </Button>
-        {zoom !== 1 && (
+        <div className="min-w-12 border-x border-white/15 px-2 text-center text-[10px] font-black tabular-nums text-sky-100" aria-label={`Map zoom ${Math.round(zoom * 100)} percent`}>
+          {Math.round(zoom * 100)}%
+        </div>
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={() => zoomTo(zoom * 1.3)}
+          className="h-10 w-10 rounded-none text-white hover:bg-white/15 hover:text-white"
+          disabled={zoom >= MAX_ZOOM}
+          aria-label="Zoom in"
+        >
+          <Plus className="h-4 w-4" />
+        </Button>
+        {zoom > MIN_ZOOM && (
           <Button
             size="icon"
-            variant="secondary"
-            onClick={handleReset}
-            className="h-9 w-9 shadow-lg"
+            variant="ghost"
+            onClick={resetView}
+            className="h-10 w-10 rounded-none border-l border-white/15 text-white hover:bg-white/15 hover:text-white"
             aria-label="Reset map view"
           >
-            <Target className="h-4 w-4" />
+            <RotateCcw className="h-3.5 w-3.5" />
           </Button>
         )}
       </div>
 
-      {/* Desktop keyboard-style navigation. Mobile already supports drag and pinch. */}
-      {!showingResult && !disabled && (
-        <div className="absolute bottom-28 right-4 z-20 hidden lg:block">
-          <div className="grid grid-cols-3 gap-0.5 md:gap-1 bg-card/95 backdrop-blur p-1.5 md:p-2 rounded-lg shadow-lg border">
-            {/* Top row */}
-            <div></div>
-            <Button
-              size="icon"
-              variant="secondary"
-              onClick={() => handlePan('up')}
-              className="h-11 w-11 md:h-10 md:w-10"
-            >
-              <ArrowUp className="h-5 w-5 md:h-4 md:w-4" />
-            </Button>
-            <div></div>
-            {/* Middle row */}
-            <Button
-              size="icon"
-              variant="secondary"
-              onClick={() => handlePan('left')}
-              className="h-11 w-11 md:h-10 md:w-10"
-            >
-              <ArrowLeft className="h-5 w-5 md:h-4 md:w-4" />
-            </Button>
-            <Button
-              size="icon"
-              variant="secondary"
-              onClick={handleReset}
-              className="h-11 w-11 md:h-10 md:w-10"
-              title="Reset view"
-            >
-              <Target className="h-4 w-4 md:h-3 md:w-3" />
-            </Button>
-            <Button
-              size="icon"
-              variant="secondary"
-              onClick={() => handlePan('right')}
-              className="h-11 w-11 md:h-10 md:w-10"
-            >
-              <ArrowRight className="h-5 w-5 md:h-4 md:w-4" />
-            </Button>
-            {/* Bottom row */}
-            <div></div>
-            <Button
-              size="icon"
-              variant="secondary"
-              onClick={() => handlePan('down')}
-              className="h-11 w-11 md:h-10 md:w-10"
-            >
-              <ArrowDown className="h-5 w-5 md:h-4 md:w-4" />
-            </Button>
-            <div></div>
-          </div>
+      {!isMobile && !showingResult && !disabled && (
+        <div className="pointer-events-none absolute bottom-3 right-3 z-10 hidden rounded-full border border-white/10 bg-slate-950/55 px-3 py-1.5 text-[10px] font-semibold text-white/65 backdrop-blur sm:block">
+          Scroll to zoom · Arrow keys to move · 0 to reset
         </div>
       )}
 
       <svg
-        className={`absolute inset-0 h-full w-full touch-none ${disabled ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing"}`}
+        className={`absolute inset-0 h-full w-full touch-none select-none ${
+          disabled ? "cursor-not-allowed" : isDragging ? "cursor-grabbing" : "cursor-crosshair"
+        }`}
         viewBox={`0 0 ${size.width} ${size.height}`}
-        onDoubleClick={handleDoubleClick}
+        role="application"
+        aria-label="Interactive world map"
+        tabIndex={disabled ? -1 : 0}
+        onClick={handleClick}
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
+        onMouseLeave={() => {
+          mouseGestureRef.current = null;
+          setIsDragging(false);
+        }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEndMap}
+        onTouchEnd={handleTouchEnd}
         preserveAspectRatio="xMidYMid meet"
       >
-        {/* Ocean */}
-        <rect width={size.width} height={size.height} fill="hsl(var(--map-water))" />
+        <defs>
+          <linearGradient id={`${visualId}-space`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="hsl(var(--map-space))" />
+            <stop offset="55%" stopColor="hsl(var(--map-space-mid))" />
+            <stop offset="100%" stopColor="hsl(var(--map-space-end))" />
+          </linearGradient>
+          <radialGradient id={`${visualId}-ocean`} cx="38%" cy="30%" r="78%">
+            <stop offset="0%" stopColor="hsl(var(--map-water-start))" />
+            <stop offset="100%" stopColor="hsl(var(--map-water-end))" />
+          </radialGradient>
+          <linearGradient id={`${visualId}-land`} x1="0" y1="0" x2="0.75" y2="1">
+            <stop offset="0%" stopColor="hsl(var(--map-land-start))" />
+            <stop offset="100%" stopColor="hsl(var(--map-land-end))" />
+          </linearGradient>
+          <pattern id={`${visualId}-stars`} width="44" height="44" patternUnits="userSpaceOnUse">
+            <circle cx="4" cy="7" r="0.8" fill="white" opacity="0.16" />
+            <circle cx="31" cy="26" r="0.55" fill="white" opacity="0.1" />
+          </pattern>
+          <filter id={`${visualId}-globe-shadow`} x="-15%" y="-20%" width="130%" height="150%">
+            <feDropShadow dx="0" dy="12" stdDeviation="12" floodColor="#020617" floodOpacity="0.45" />
+          </filter>
+          <filter id={`${visualId}-land-shadow`} x="-10%" y="-10%" width="120%" height="130%">
+            <feDropShadow dx="0" dy="1.5" stdDeviation="1" floodColor="#020617" floodOpacity="0.3" />
+          </filter>
+          <clipPath id={`${visualId}-globe-clip`}>
+            <path d={worldPath} />
+          </clipPath>
+        </defs>
 
-        {/* Countries */}
-        <g fill="hsl(var(--map-land))" stroke="hsl(var(--ring))" strokeWidth={0.5}>
-          {(countries as any).features?.map((f: any, i: number) => (
-            <path key={i} d={pathGen(f) || undefined} />
-          ))}
-        </g>
+        <rect width={size.width} height={size.height} fill={`url(#${visualId}-space)`} />
+        <rect width={size.width} height={size.height} fill={`url(#${visualId}-stars)`} />
 
-        {/* Equator and Prime Meridian for reference */}
-        <g stroke="hsl(var(--ring))" opacity={0.25}>
-          {/* Equator */}
-          <line
-            x1={projection([ -180, 0 ])![0]}
-            y1={projection([ -180, 0 ])![1]}
-            x2={projection([ 180, 0 ])![0]}
-            y2={projection([ 180, 0 ])![1]}
-            strokeWidth={0.8}
+        <path
+          d={worldPath}
+          fill={`url(#${visualId}-ocean)`}
+          stroke="hsl(var(--map-glow))"
+          strokeWidth={1.5}
+          filter={`url(#${visualId}-globe-shadow)`}
+          data-testid="map-sphere"
+        />
+
+        <g clipPath={`url(#${visualId}-globe-clip)`}>
+          <path
+            d={graticulePath}
+            fill="none"
+            stroke="hsl(var(--map-grid))"
+            strokeWidth={0.7}
+            opacity={0.28}
+            vectorEffect="non-scaling-stroke"
           />
-          {/* Prime Meridian */}
-          <line
-            x1={projection([ 0, -85 ])![0]}
-            y1={projection([ 0, -85 ])![1]}
-            x2={projection([ 0, 85 ])![0]}
-            y2={projection([ 0, 85 ])![1]}
-            strokeWidth={0.8}
-          />
-        </g>
 
-        {lastGuess && showingResult && guessXY && targetXY && (
-          <g>
-            {/* Connection line */}
-            <line
-              x1={guessXY[0]}
-              y1={guessXY[1]}
-              x2={targetXY[0]}
-              y2={targetXY[1]}
-              stroke="hsl(var(--ring))"
-              strokeWidth={3}
-              strokeDasharray="10,6"
-              opacity={0.6}
-            />
-
-            {/* Correct Location (Target) - GREEN with glow */}
-            <g>
-              {/* Outer glow */}
-              <circle
-                cx={targetXY[0]}
-                cy={targetXY[1]}
-                r={50}
-                fill="hsl(var(--success))"
-                opacity={0.15}
-                className="animate-pulse"
-              />
-              {/* Target rings */}
-              {[24, 36, 48].map((r, i) => (
-                <circle
-                  key={r}
-                  cx={targetXY[0]}
-                  cy={targetXY[1]}
-                  r={r}
-                  fill="none"
-                  stroke="hsl(var(--success))"
-                  strokeWidth={3}
-                  opacity={0.7 - i * 0.2}
-                  className={i === 0 ? "animate-pulse" : ""}
-                />
-              ))}
-              {/* Main marker */}
-              <circle cx={targetXY[0]} cy={targetXY[1]} r={14} fill="hsl(var(--success))" opacity={1} stroke="white" strokeWidth={3} />
-              <circle cx={targetXY[0]} cy={targetXY[1]} r={5} fill="white" />
-              
-              {/* "Correct Location" label with icon */}
-              <foreignObject
-                x={targetXY[0] - 80}
-                y={targetXY[1] - 85}
-                width={160}
-                height={60}
-              >
-                <div className="flex flex-col items-center gap-1">
-                  <div className="px-4 py-2 rounded-full bg-success text-success-foreground text-sm font-bold shadow-2xl whitespace-nowrap border-2 border-white">
-                    ✓ Correct Location
-                  </div>
-                </div>
-              </foreignObject>
-            </g>
-
-            {/* Your Guess marker - RED with glow */}
-            <g>
-              {/* Outer glow */}
-              <circle
-                cx={guessXY[0]}
-                cy={guessXY[1]}
-                r={45}
-                fill="hsl(var(--destructive))"
-                opacity={0.15}
-                className="animate-pulse"
-              />
-              {/* Pulsing ring */}
-              <circle
-                cx={guessXY[0]}
-                cy={guessXY[1]}
-                r={30}
-                fill="none"
-                stroke="hsl(var(--destructive))"
-                strokeWidth={3}
-                opacity={0.6}
-                className="animate-pulse"
-              />
-              {/* Main marker */}
-              <circle cx={guessXY[0]} cy={guessXY[1]} r={16} fill="hsl(var(--destructive))" opacity={1} stroke="white" strokeWidth={3} />
-              <circle cx={guessXY[0]} cy={guessXY[1]} r={6} fill="white" />
-              
-              {/* "Your Guess" label with icon */}
-              <foreignObject
-                x={guessXY[0] - 65}
-                y={guessXY[1] + 25}
-                width={130}
-                height={60}
-              >
-                <div className="flex flex-col items-center gap-1">
-                  <div className="px-4 py-2 rounded-full bg-destructive text-destructive-foreground text-sm font-bold shadow-2xl whitespace-nowrap border-2 border-white">
-                    ✗ Your Guess
-                  </div>
-                </div>
-              </foreignObject>
-            </g>
-
+          <g
+            fill={`url(#${visualId}-land)`}
+            stroke="hsl(var(--map-border))"
+            strokeWidth={0.65}
+            strokeLinejoin="round"
+            filter={`url(#${visualId}-land-shadow)`}
+          >
+            {countries.features.map((country, index) => (
+              <path key={country.id ?? index} d={pathGenerator(country) || undefined} vectorEffect="non-scaling-stroke" />
+            ))}
           </g>
-        )}
+
+          <path
+            d={pathGenerator({ type: "LineString", coordinates: [[-180, 0], [180, 0]] }) || undefined}
+            fill="none"
+            stroke="hsl(var(--map-grid-strong))"
+            strokeWidth={0.9}
+            opacity={0.42}
+            strokeDasharray="4 6"
+            vectorEffect="non-scaling-stroke"
+          />
+
+          {lastGuess && showingResult && guessPoint && targetPoint && (
+            <g>
+              {lastGuess.distance > 0 && (
+                <path
+                  d={resultRoute}
+                  fill="none"
+                  stroke="hsl(var(--map-route))"
+                  strokeWidth={2.5}
+                  strokeDasharray="7 7"
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                  className="map-route-dash"
+                />
+              )}
+
+              <g transform={`translate(${targetPoint[0]} ${targetPoint[1]})`}>
+                <title>Correct location</title>
+                <circle r="30" fill="hsl(var(--success))" opacity={0.14} className="map-target-pulse" />
+                <circle r="16" fill="none" stroke="hsl(var(--success))" strokeWidth={2.5} opacity={0.75} />
+                <circle r="8" fill="hsl(var(--success))" stroke="white" strokeWidth={2.5} />
+                <circle r="2.5" fill="white" />
+              </g>
+
+              <g transform={`translate(${guessPoint[0]} ${guessPoint[1]})`}>
+                <title>Your guess</title>
+                <circle r="25" fill="hsl(var(--accent))" opacity={0.13} className="map-guess-pop" />
+                <circle r="12" fill="hsl(var(--accent))" stroke="white" strokeWidth={2.5} />
+                <path d="M -4 -4 L 4 4 M 4 -4 L -4 4" stroke="white" strokeWidth={2} strokeLinecap="round" />
+              </g>
+            </g>
+          )}
+        </g>
+
+        <path d={worldPath} fill="none" stroke="white" strokeWidth={0.8} opacity={0.25} vectorEffect="non-scaling-stroke" />
       </svg>
+
+      {lastGuess && showingResult && (
+        <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden items-center gap-3 rounded-full border border-white/10 bg-slate-950/60 px-3 py-1.5 text-[10px] font-bold text-white/80 backdrop-blur sm:flex">
+          <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-success" /> Target</span>
+          <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-accent" /> Your guess</span>
+        </div>
+      )}
     </div>
   );
 };
