@@ -193,9 +193,10 @@ describe("MapView interactions", () => {
   });
 
   it("frames and explains a completed guess", async () => {
-    render(
+    const onMapClick = vi.fn();
+    const { container } = render(
       <MapView
-        onMapClick={vi.fn()}
+        onMapClick={onMapClick}
         showingResult
         lastGuess={{
           location: { lat: 40.4168, lng: -3.7038 },
@@ -211,5 +212,19 @@ describe("MapView interactions", () => {
     expect(screen.getAllByText("Your guess").length).toBeGreaterThan(0);
     expect(screen.getByText("Target")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText("Map zoom 250 percent")).toBeInTheDocument());
+
+    const map = screen.getByRole("application", { name: "Interactive world map" });
+    const camera = container.querySelector(".map-camera");
+    const cameraBeforePan = camera?.getAttribute("transform");
+
+    fireEvent.touchStart(map, {
+      touches: [{ clientX: 300, clientY: 200 }, { clientX: 500, clientY: 200 }],
+    });
+    fireEvent.touchMove(map, {
+      touches: [{ clientX: 300, clientY: 280 }, { clientX: 500, clientY: 280 }],
+    });
+    await waitFor(() => expect(camera?.getAttribute("transform")).not.toBe(cameraBeforePan));
+    fireEvent.touchEnd(map, { touches: [], changedTouches: [] });
+    expect(onMapClick).not.toHaveBeenCalled();
   });
 });

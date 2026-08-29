@@ -194,7 +194,7 @@ export const MapView: React.FC<MapViewProps> = ({
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<SVGSVGElement>) => {
-    if (showingResult || disabled) return;
+    if (disabled) return;
     const panAmount = 100 / zoom;
     if (event.key === "ArrowUp") panBy(0, panAmount);
     else if (event.key === "ArrowDown") panBy(0, -panAmount);
@@ -243,7 +243,7 @@ export const MapView: React.FC<MapViewProps> = ({
   };
 
   const handleMouseDown = (event: React.MouseEvent<SVGSVGElement>) => {
-    if (showingResult || disabled || event.button !== 0) return;
+    if (disabled || event.button !== 0) return;
     mouseGestureRef.current = {
       moved: false,
       position: { x: event.clientX, y: event.clientY },
@@ -291,7 +291,7 @@ export const MapView: React.FC<MapViewProps> = ({
   };
 
   const handleTouchStart = (event: React.TouchEvent<SVGSVGElement>) => {
-    if (showingResult || disabled) return;
+    if (disabled) return;
     if (event.touches.length === 2) {
       const distance = Math.hypot(
         event.touches[0].clientX - event.touches[1].clientX,
@@ -511,7 +511,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
       <svg
         className={`absolute inset-0 h-full w-full touch-none select-none ${
-          disabled ? "cursor-not-allowed" : isDragging ? "cursor-grabbing" : "cursor-crosshair"
+          disabled ? "cursor-not-allowed" : isDragging ? "cursor-grabbing" : showingResult ? "cursor-grab" : "cursor-crosshair"
         }`}
         viewBox={`0 0 ${MAP_SIZE.width} ${MAP_SIZE.height}`}
         role="application"
