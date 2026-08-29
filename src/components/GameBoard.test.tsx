@@ -102,6 +102,31 @@ describe("GameBoard flows", () => {
     expect(onRestart).toHaveBeenCalledOnce();
   });
 
+  it("finishes solo practice without presenting the player as a winner", async () => {
+    const user = userEvent.setup();
+    const onRestart = vi.fn();
+    render(
+      <GameBoard
+        {...baseProps}
+        players={[{ name: "You" }]}
+        gameMode="countries"
+        learningMode
+        soloPractice
+        onRestart={onRestart}
+      />,
+    );
+
+    expect(screen.getByText("Your turn")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Click Spain" }));
+    await user.click(screen.getByRole("button", { name: /Next Turn/ }));
+
+    expect(await screen.findByRole("heading", { name: "Practice complete!" })).toBeInTheDocument();
+    expect(screen.getByText(/Your score:/)).toHaveTextContent("1000 points");
+    expect(screen.queryByText(/Winner:/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Back to start" }));
+    expect(onRestart).toHaveBeenCalledOnce();
+  });
+
   it("gives no country points for a wrong or borderless click", async () => {
     const user = userEvent.setup();
     const first = render(<GameBoard {...baseProps} gameMode="countries" />);

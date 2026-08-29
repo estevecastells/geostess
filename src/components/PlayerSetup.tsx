@@ -35,6 +35,7 @@ interface PlayerSetupProps {
     radiusMultiplier: number,
     hideCountryName: boolean,
     learningMode: boolean,
+    soloPractice?: boolean,
   ) => void;
 }
 
@@ -171,6 +172,10 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
       setPlayerNames(defaultNames);
       setStep("mode");
     }
+  };
+
+  const handleSoloPractice = () => {
+    onStartGame([{ name: "You" }], 10, "countries", 1, false, true, true);
   };
 
   const handleModeSubmit = () => {
@@ -490,6 +495,36 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
             </div>
 
             <div className="space-y-5 p-5 sm:p-6">
+              <div className="rounded-2xl border-2 border-primary/25 bg-gradient-to-br from-primary/10 via-background/80 to-accent/10 p-4 shadow-sm sm:p-5">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground shadow-md">
+                    <GraduationCap className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-black uppercase tracking-[0.16em] text-primary">Quick start</p>
+                    <h3 className="mt-0.5 text-lg font-black tracking-tight text-foreground">Practice countries</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Play 10 guided rounds with hints and feedback—no setup required.</p>
+                  </div>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold text-muted-foreground" aria-label="Solo practice settings">
+                  <span className="rounded-full border bg-card px-2.5 py-1">Countries</span>
+                  <span className="rounded-full border bg-card px-2.5 py-1">10 rounds</span>
+                  <span className="rounded-full border border-accent/25 bg-accent/10 px-2.5 py-1 text-accent">Learning mode</span>
+                </div>
+                <Button
+                  onClick={handleSoloPractice}
+                  size="lg"
+                  className="mt-4 h-14 w-full gap-2 bg-gradient-to-r from-accent to-primary text-base font-black shadow-lg"
+                  aria-label="Start solo practice: 10-round Countries game in Learning Mode as You"
+                >
+                  Start solo practice <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+
+              <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground" aria-hidden="true">
+                <span className="h-px flex-1 bg-border" /> custom game <span className="h-px flex-1 bg-border" />
+              </div>
+
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-3">
                   <label htmlFor="players" className="text-sm font-black text-foreground">Players on this device</label>
@@ -518,7 +553,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               </Button>
 
               <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground" aria-hidden="true">
-                <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
+                <span className="h-px flex-1 bg-border" /> online <span className="h-px flex-1 bg-border" />
               </div>
 
               <Button asChild variant="outline" size="lg" className="h-14 w-full gap-2 border-2 text-base font-black">

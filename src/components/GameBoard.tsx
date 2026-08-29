@@ -24,6 +24,7 @@ interface GameBoardProps {
   radiusMultiplier: number;
   hideCountryName: boolean;
   learningMode: boolean;
+  soloPractice?: boolean;
   onRestart: () => void;
 }
 
@@ -40,17 +41,18 @@ interface GameStatusBarProps {
   totalTurns: number;
   playerName: string;
   learningMode: boolean;
+  soloPractice: boolean;
   onRestart: () => void;
 }
 
-const GameStatusBar = ({ currentRound, totalTurns, playerName, learningMode, onRestart }: GameStatusBarProps) => (
+const GameStatusBar = ({ currentRound, totalTurns, playerName, learningMode, soloPractice, onRestart }: GameStatusBarProps) => (
   <div className="fixed inset-x-0 top-0 z-50 border-b bg-card/95 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] shadow-md backdrop-blur">
     <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
       <div className="min-w-0">
         <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           Round {currentRound} / {totalTurns}
         </div>
-        <div className="truncate text-sm font-bold text-foreground">{playerName}&apos;s turn</div>
+        <div className="truncate text-sm font-bold text-foreground">{soloPractice ? "Your turn" : <>{playerName}&apos;s turn</>}</div>
         {learningMode && <div className="text-[11px] font-semibold text-accent">🎓 Learning Mode</div>}
       </div>
       <Button variant="outline" size="sm" onClick={onRestart} className="shrink-0">
@@ -60,7 +62,7 @@ const GameStatusBar = ({ currentRound, totalTurns, playerName, learningMode, onR
   </div>
 );
 
-export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiusMultiplier, hideCountryName, learningMode, onRestart }: GameBoardProps) => {
+export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiusMultiplier, hideCountryName, learningMode, soloPractice = false, onRestart }: GameBoardProps) => {
   const [players, setPlayers] = useState<Player[]>(initialPlayers.map(p => ({ ...p, score: 0 })));
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
   const [currentLocation, setCurrentLocation] = useState<Location | null>(null);
@@ -302,18 +304,22 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
       <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4">
         <div className="w-full max-w-lg space-y-6 rounded-xl bg-card p-6 text-center shadow-[var(--shadow-game)] sm:p-12">
           <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent sm:text-5xl">
-            Game Over!
+            {soloPractice ? "Practice complete!" : "Game Over!"}
           </h1>
           <div className="space-y-4">
-            <p className="text-2xl">
-              {winners.length > 1 ? "🤝 Tie: " : "🏆 Winner: "}
-              <span className="font-bold text-primary">{winners.map((player) => player.name).join(" & ")}</span>
-            </p>
-            <p className="text-xl text-muted-foreground">
-              with {winner.score} points!
-            </p>
+            {soloPractice ? (
+              <p className="text-2xl">Your score: <span className="font-bold text-primary">{winner.score} points</span></p>
+            ) : (
+              <>
+                <p className="text-2xl">
+                  {winners.length > 1 ? "🤝 Tie: " : "🏆 Winner: "}
+                  <span className="font-bold text-primary">{winners.map((player) => player.name).join(" & ")}</span>
+                </p>
+                <p className="text-xl text-muted-foreground">with {winner.score} points!</p>
+              </>
+            )}
           </div>
-          <div className="space-y-2 pt-4">
+          {!soloPractice && <div className="space-y-2 pt-4">
             <p className="font-semibold">Final Scores:</p>
             {[...players]
               .sort((a, b) => b.score - a.score)
@@ -325,13 +331,13 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
                   <span className="font-bold">{player.score}</span>
                 </div>
               ))}
-          </div>
+          </div>}
           <Button
             onClick={onRestart}
             size="lg"
             className="mt-6 bg-gradient-to-r from-primary to-secondary"
           >
-            Set up another game
+            {soloPractice ? "Back to start" : "Set up another game"}
           </Button>
         </div>
       </div>
@@ -354,6 +360,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           totalTurns={totalTurns}
           playerName={players[currentPlayerIndex].name}
           learningMode={learningMode}
+          soloPractice={soloPractice}
           onRestart={onRestart}
         />
 
@@ -403,6 +410,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
             totalTurns={totalTurns}
             playerName={players[currentPlayerIndex].name}
             learningMode={learningMode}
+            soloPractice={soloPractice}
             onRestart={onRestart}
           />
 
@@ -437,6 +445,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
             totalTurns={totalTurns}
             playerName={players[currentPlayerIndex].name}
             learningMode={learningMode}
+            soloPractice={soloPractice}
             onRestart={onRestart}
           />
 
@@ -479,7 +488,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
                 : currentLocation.displayName}
             </div>
             <div className="truncate text-[11px] font-semibold text-foreground/70 sm:text-sm">
-              {players[currentPlayerIndex].name}&apos;s turn
+              {soloPractice ? "Your turn" : <>{players[currentPlayerIndex].name}&apos;s turn</>}
             </div>
           </div>
         )}

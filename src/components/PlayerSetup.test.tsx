@@ -16,6 +16,15 @@ function renderSetup(onStartGame = vi.fn()) {
 }
 
 describe("PlayerSetup", () => {
+  it("starts a guided solo practice from the landing page without setup", async () => {
+    const user = userEvent.setup();
+    const { onStartGame } = renderSetup();
+
+    await user.click(screen.getByRole("button", { name: /Start solo practice:/ }));
+
+    expect(onStartGame).toHaveBeenCalledWith([{ name: "You" }], 10, "countries", 1, false, true, true);
+  });
+
   it("keeps invalid player counts on the first step", async () => {
     const user = userEvent.setup();
     renderSetup();
