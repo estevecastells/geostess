@@ -33,7 +33,7 @@ const setSvgCoordinates = () => {
 };
 
 describe("world map geometry", () => {
-  it("fits a Natural Earth projection inside the requested frame", () => {
+  it("fits a familiar rectangular world projection inside the requested frame", () => {
     const projection = createMapProjection(800, 450);
     const center = projection([0, 0]);
     const north = projection([0, 80]);
@@ -82,6 +82,23 @@ describe("MapView interactions", () => {
     expect(onMapClick).toHaveBeenCalledOnce();
     expect(onMapClick.mock.calls[0][0]).toBeCloseTo(0, 0);
     expect(onMapClick.mock.calls[0][1]).toBeCloseTo(0, 0);
+  });
+
+  it("shows and selects tiny countries such as Andorra", () => {
+    const onMapClick = vi.fn();
+    render(<MapView onMapClick={onMapClick} showingResult={false} />);
+
+    expect(screen.getByRole("img", { name: "Andorra map marker" })).toBeInTheDocument();
+    const andorra = createMapProjection(800, 450)([1.5218, 42.5063]);
+    expect(andorra).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("application", { name: "Interactive world map" }), {
+      clientX: andorra?.[0],
+      clientY: andorra?.[1],
+    });
+
+    expect(onMapClick).toHaveBeenCalledOnce();
+    expect(onMapClick.mock.calls[0][2]).toBe("Andorra");
   });
 
   it("zooms, pans with the keyboard, and resets the view", async () => {

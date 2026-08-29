@@ -1,4 +1,4 @@
-import { geoNaturalEarth1 } from "d3-geo";
+import { geoEquirectangular } from "d3-geo";
 
 export interface MapSize {
   width: number;
@@ -17,7 +17,7 @@ export const createMapProjection = (width: number, height: number) => {
   const horizontalPadding = Math.max(12, Math.min(34, width * 0.035));
   const verticalPadding = Math.max(18, Math.min(38, height * 0.06));
 
-  return geoNaturalEarth1().fitExtent(
+  return geoEquirectangular().fitExtent(
     [
       [horizontalPadding, verticalPadding],
       [width - horizontalPadding, height - verticalPadding],

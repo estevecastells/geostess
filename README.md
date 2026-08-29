@@ -113,3 +113,5 @@ This repository does not have a license file yet. The source is public, but reus
 ## Credits
 
 GeoStess was created by Jessie and Esteve.
+
+World boundaries come from [Natural Earth](https://www.naturalearthdata.com/) through the [world-atlas](https://github.com/topojson/world-atlas) TopoJSON package.

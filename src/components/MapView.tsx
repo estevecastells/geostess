@@ -7,9 +7,10 @@ import {
 } from "d3-geo";
 import { feature } from "topojson-client";
 import type { FeatureCollection, Geometry } from "geojson";
-import world110m from "@/assets/countries-110m.json";
+import world50m from "world-atlas/countries-50m.json";
 import { LocateFixed, Minus, Plus, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { countries as COUNTRY_LOCATIONS } from "@/data/countries";
 import {
   clampMapPan,
   createMapProjection,
@@ -51,9 +52,45 @@ const MIN_ZOOM = 1;
 const MAX_ZOOM = 8;
 const MAP_SIZE: MapSize = { width: 800, height: 450 };
 
+const MICROSTATE_NAMES = new Set([
+  "Andorra",
+  "Antigua and Barbuda",
+  "Bahrain",
+  "Barbados",
+  "Brunei",
+  "Cape Verde",
+  "Comoros",
+  "Dominica",
+  "Grenada",
+  "Kiribati",
+  "Liechtenstein",
+  "Luxembourg",
+  "Maldives",
+  "Malta",
+  "Marshall Islands",
+  "Mauritius",
+  "Micronesia",
+  "Monaco",
+  "Nauru",
+  "Palau",
+  "Saint Kitts and Nevis",
+  "Saint Lucia",
+  "Saint Vincent and the Grenadines",
+  "Samoa",
+  "San Marino",
+  "Seychelles",
+  "Singapore",
+  "São Tomé and Príncipe",
+  "Tonga",
+  "Trinidad and Tobago",
+  "Tuvalu",
+  "Vatican City",
+]);
+const MICROSTATE_MARKERS = COUNTRY_LOCATIONS.filter((country) => MICROSTATE_NAMES.has(country.name));
+
 type Topology = Parameters<typeof feature>[0];
 
-const topology = world110m as unknown as Topology;
+const topology = world50m as unknown as Topology;
 const COUNTRIES = feature(topology, topology.objects.countries) as FeatureCollection<Geometry>;
 const BASE_PROJECTION = createMapProjection(MAP_SIZE.width, MAP_SIZE.height);
 const PATH_GENERATOR = geoPath(BASE_PROJECTION);
@@ -237,8 +274,23 @@ export const MapView: React.FC<MapViewProps> = ({
     while (lng > 180) lng -= 360;
     while (lng < -180) lng += 360;
 
+    const rect = event.currentTarget.getBoundingClientRect();
+    const microstateHitRadius = (9 * MAP_SIZE.width) / Math.max(1, rect.width);
+    const nearestMicrostate = MICROSTATE_MARKERS.reduce<{
+      distance: number;
+      name: string;
+    } | null>((nearest, country) => {
+      const projected = BASE_PROJECTION([country.lng, country.lat]);
+      const cameraPoint = projectThroughCamera(projected as [number, number] | null);
+      if (!cameraPoint) return nearest;
+      const distance = Math.hypot(point.x - cameraPoint[0], point.y - cameraPoint[1]);
+      return distance <= microstateHitRadius && (!nearest || distance < nearest.distance)
+        ? { distance, name: country.name }
+        : nearest;
+    }, null);
     const clickedCountry = COUNTRIES.features.find((country) => geoContains(country, [lng, lat]));
-    const clickedCountryId = clickedCountry?.properties?.name as string | undefined;
+    const clickedCountryId = nearestMicrostate?.name
+      ?? clickedCountry?.properties?.name as string | undefined;
     onMapClick(lat, lng, clickedCountryId);
   };
 
@@ -424,6 +476,7 @@ export const MapView: React.FC<MapViewProps> = ({
         BASE_TRANSLATE[1] + pan.y + zoom * (point[1] - BASE_TRANSLATE[1]),
       ]
     : null;
+  const microstateMarkerRadius = isMobile ? 6.5 : 3.75;
   const guessPoint = lastGuess
     ? projectThroughCamera(BASE_PROJECTION([lastGuess.guessLng, lastGuess.guessLat]) as [number, number] | null)
     : null;
@@ -623,6 +676,33 @@ export const MapView: React.FC<MapViewProps> = ({
 
           <path d={WORLD_PATH} fill="none" stroke="white" strokeWidth={0.8} opacity={0.25} vectorEffect="non-scaling-stroke" />
         </g>
+
+        {zoom < 3.5 && MICROSTATE_MARKERS.map((country) => {
+          const point = projectThroughCamera(BASE_PROJECTION([country.lng, country.lat]) as [number, number] | null);
+          if (!point) return null;
+          return (
+            <g
+              key={country.name}
+              transform={`translate(${point[0]} ${point[1]})`}
+              role="img"
+              aria-label={`${country.name} map marker`}
+              className="pointer-events-none"
+            >
+              <circle
+                r={microstateMarkerRadius * 2.4}
+                fill="hsl(var(--map-glow))"
+                opacity={0.12}
+              />
+              <circle
+                r={microstateMarkerRadius}
+                fill="hsl(var(--map-glow))"
+                stroke="white"
+                strokeWidth={1.2}
+                opacity={0.95}
+              />
+            </g>
+          );
+        })}
 
         {lastGuess && showingResult && guessPoint && targetPoint && (
           <g>
