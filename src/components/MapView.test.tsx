@@ -147,9 +147,10 @@ describe("MapView interactions", () => {
   it("supports a mobile tap and pinch gesture", async () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 390, writable: true });
     const onMapClick = vi.fn();
-    render(<MapView onMapClick={onMapClick} showingResult={false} />);
+    const { container } = render(<MapView onMapClick={onMapClick} showingResult={false} />);
     fireEvent(window, new Event("resize"));
     const map = screen.getByRole("application", { name: "Interactive world map" });
+    const camera = container.querySelector(".map-camera");
 
     expect(screen.getByText("Tap to guess · Pinch to zoom")).toBeInTheDocument();
     fireEvent.touchStart(map, { touches: [{ clientX: 400, clientY: 225 }] });
@@ -160,10 +161,22 @@ describe("MapView interactions", () => {
       touches: [{ clientX: 300, clientY: 200 }, { clientX: 500, clientY: 200 }],
     });
     fireEvent.touchMove(map, {
-      touches: [{ clientX: 250, clientY: 200 }, { clientX: 550, clientY: 200 }],
+      touches: [{ clientX: 250, clientY: 230 }, { clientX: 570, clientY: 230 }],
     });
-    await waitFor(() => expect(screen.getByLabelText("Map zoom 150 percent")).toBeInTheDocument());
-    fireEvent.touchEnd(map, { changedTouches: [] });
+    await waitFor(() => expect(screen.getByLabelText("Map zoom 160 percent")).toBeInTheDocument());
+    expect(camera?.getAttribute("transform")).toContain("translate(410 270)");
+
+    fireEvent.touchEnd(map, {
+      touches: [{ clientX: 570, clientY: 230 }],
+      changedTouches: [{ clientX: 250, clientY: 230 }],
+    });
+    fireEvent.touchMove(map, { touches: [{ clientX: 600, clientY: 250 }] });
+    fireEvent.touchEnd(map, { touches: [], changedTouches: [{ clientX: 600, clientY: 250 }] });
+    expect(onMapClick).toHaveBeenCalledOnce();
+
+    fireEvent.touchStart(map, { touches: [{ clientX: 400, clientY: 225 }] });
+    fireEvent.touchEnd(map, { touches: [], changedTouches: [{ clientX: 400, clientY: 225 }] });
+    expect(onMapClick).toHaveBeenCalledTimes(2);
   });
 
   it("shows a custom instruction and blocks guesses when disabled", () => {

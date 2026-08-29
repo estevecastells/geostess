@@ -32,11 +32,11 @@ interface MapViewProps {
 }
 
 interface TouchGesture {
+  anchor: MapPan;
   distance: number;
   fingerCount: number;
   moved: boolean;
   position: { x: number; y: number };
-  startedAt: number;
   startPan: MapPan;
   startZoom: number;
 }
@@ -301,12 +301,13 @@ export const MapView: React.FC<MapViewProps> = ({
         x: (event.touches[0].clientX + event.touches[1].clientX) / 2,
         y: (event.touches[0].clientY + event.touches[1].clientY) / 2,
       };
+      const anchor = clientPointToSvg(event.currentTarget, position.x, position.y);
       touchGestureRef.current = {
+        anchor: anchor ?? { x: MAP_SIZE.width / 2, y: MAP_SIZE.height / 2 },
         distance,
         fingerCount: 2,
         moved: false,
         position,
-        startedAt: Date.now(),
         startPan: pan,
         startZoom: zoom,
       };
@@ -315,12 +316,13 @@ export const MapView: React.FC<MapViewProps> = ({
 
     if (event.touches.length === 1) {
       const touch = event.touches[0];
+      const anchor = clientPointToSvg(event.currentTarget, touch.clientX, touch.clientY);
       touchGestureRef.current = {
+        anchor: anchor ?? { x: MAP_SIZE.width / 2, y: MAP_SIZE.height / 2 },
         distance: 0,
         fingerCount: 1,
         moved: false,
         position: { x: touch.clientX, y: touch.clientY },
-        startedAt: Date.now(),
         startPan: pan,
         startZoom: zoom,
       };
@@ -338,9 +340,29 @@ export const MapView: React.FC<MapViewProps> = ({
         event.touches[0].clientX - event.touches[1].clientX,
         event.touches[0].clientY - event.touches[1].clientY,
       );
-      const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, touchGesture.startZoom * (distance / touchGesture.distance)));
+      const position = {
+        x: (event.touches[0].clientX + event.touches[1].clientX) / 2,
+        y: (event.touches[0].clientY + event.touches[1].clientY) / 2,
+      };
+      const currentAnchor = clientPointToSvg(event.currentTarget, position.x, position.y);
+      const nextZoom = Math.max(
+        MIN_ZOOM,
+        Math.min(MAX_ZOOM, touchGesture.startZoom * (distance / Math.max(1, touchGesture.distance))),
+      );
+      const anchoredView = calculateZoomView(
+        { zoom: touchGesture.startZoom, pan: touchGesture.startPan },
+        nextZoom,
+        touchGesture.anchor,
+      );
+      const translatedPan = currentAnchor
+        ? {
+            x: anchoredView.pan.x + currentAnchor.x - touchGesture.anchor.x,
+            y: anchoredView.pan.y + currentAnchor.y - touchGesture.anchor.y,
+          }
+        : anchoredView.pan;
       touchGesture.moved = true;
-      scheduleView({ zoom: nextZoom, pan: clampMapPan(touchGesture.startPan, nextZoom, MAP_SIZE) });
+      setIsDragging(true);
+      scheduleView({ zoom: nextZoom, pan: clampMapPan(translatedPan, nextZoom, MAP_SIZE) });
       return;
     }
 
@@ -365,10 +387,26 @@ export const MapView: React.FC<MapViewProps> = ({
   const handleTouchEnd = (event: React.TouchEvent<SVGSVGElement>) => {
     const touchGesture = touchGestureRef.current;
     if (!touchGesture) return;
+
+    if (touchGesture.fingerCount === 2 && event.touches.length === 1) {
+      const touch = event.touches[0];
+      const currentView = pendingViewRef.current ?? view;
+      const anchor = clientPointToSvg(event.currentTarget, touch.clientX, touch.clientY);
+      touchGestureRef.current = {
+        anchor: anchor ?? { x: MAP_SIZE.width / 2, y: MAP_SIZE.height / 2 },
+        distance: 0,
+        fingerCount: 1,
+        moved: true,
+        position: { x: touch.clientX, y: touch.clientY },
+        startPan: currentView.pan,
+        startZoom: currentView.zoom,
+      };
+      return;
+    }
+
     const shouldPlaceGuess =
       touchGesture.fingerCount === 1 &&
       !touchGesture.moved &&
-      Date.now() - touchGesture.startedAt < 350 &&
       event.changedTouches.length === 1;
 
     if (shouldPlaceGuess) {
@@ -433,7 +471,7 @@ export const MapView: React.FC<MapViewProps> = ({
           size="icon"
           variant="ghost"
           onClick={() => zoomTo(zoom / 1.3)}
-          className="h-10 w-10 rounded-none text-white hover:bg-white/15 hover:text-white"
+          className="h-11 w-11 rounded-none text-white hover:bg-white/15 hover:text-white sm:h-10 sm:w-10"
           disabled={zoom <= MIN_ZOOM}
           aria-label="Zoom out"
         >
@@ -446,7 +484,7 @@ export const MapView: React.FC<MapViewProps> = ({
           size="icon"
           variant="ghost"
           onClick={() => zoomTo(zoom * 1.3)}
-          className="h-10 w-10 rounded-none text-white hover:bg-white/15 hover:text-white"
+          className="h-11 w-11 rounded-none text-white hover:bg-white/15 hover:text-white sm:h-10 sm:w-10"
           disabled={zoom >= MAX_ZOOM}
           aria-label="Zoom in"
         >
@@ -457,7 +495,7 @@ export const MapView: React.FC<MapViewProps> = ({
             size="icon"
             variant="ghost"
             onClick={resetView}
-            className="h-10 w-10 rounded-none border-l border-white/15 text-white hover:bg-white/15 hover:text-white"
+            className="h-11 w-11 rounded-none border-l border-white/15 text-white hover:bg-white/15 hover:text-white sm:h-10 sm:w-10"
             aria-label="Reset map view"
           >
             <RotateCcw className="h-3.5 w-3.5" />
