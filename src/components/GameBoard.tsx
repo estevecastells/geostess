@@ -490,6 +490,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
             <div className="truncate text-[11px] font-semibold text-foreground/70 sm:text-sm">
               {soloPractice ? "Your turn" : <>{players[currentPlayerIndex].name}&apos;s turn</>}
             </div>
+            {learningMode && <div className="text-[9px] font-bold uppercase tracking-wide text-accent sm:text-[11px]">🎓 Learning Mode</div>}
           </div>
         )}
 
@@ -504,6 +505,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           onMapClick={handleMapClick}
           lastGuess={lastGuess}
           showingResult={isShowingResult}
+          instruction={learningMode ? "Place your guess · the answer appears after" : undefined}
         />
         
         {isShowingResult && lastGuess && (
