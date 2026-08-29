@@ -1,5 +1,22 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BarChart3,
+  Building2,
+  Check,
+  Flag,
+  Gamepad2,
+  Globe2,
+  GraduationCap,
+  MapPinned,
+  Radio,
+  Sparkles,
+  Trophy,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -21,8 +38,85 @@ interface PlayerSetupProps {
   ) => void;
 }
 
+type SetupStep = "count" | "mode" | "turns" | "names";
+
+const setupSteps: { id: SetupStep; label: string }[] = [
+  { id: "count", label: "Players" },
+  { id: "mode", label: "Mode" },
+  { id: "turns", label: "Rounds" },
+  { id: "names", label: "Names" },
+];
+
+const modeOptions: { id: GameMode; title: string; description: string; icon: LucideIcon; tone: string }[] = [
+  { id: "countries", title: "Countries", description: "Place countries on the world map", icon: Globe2, tone: "bg-sky-500/15 text-sky-700" },
+  { id: "cities", title: "Cities", description: "Find major cities around the globe", icon: Building2, tone: "bg-violet-500/15 text-violet-700" },
+  { id: "population", title: "Population Guess", description: "Estimate how many people live there", icon: Users, tone: "bg-emerald-500/15 text-emerald-700" },
+  { id: "rank", title: "Population Rank", description: "Guess each country's global rank", icon: BarChart3, tone: "bg-amber-500/15 text-amber-700" },
+  { id: "flags", title: "Flag Recognition", description: "Identify countries from their flags", icon: Flag, tone: "bg-rose-500/15 text-rose-700" },
+];
+
+const SetupShell = ({
+  step,
+  title,
+  description,
+  children,
+  wide = false,
+}: {
+  step: SetupStep;
+  title: string;
+  description: string;
+  children: ReactNode;
+  wide?: boolean;
+}) => {
+  const currentStep = setupSteps.findIndex((item) => item.id === step);
+
+  return (
+    <div className="geo-backdrop flex min-h-[100dvh] items-center justify-center px-3 py-5 sm:px-6 sm:py-8">
+      <Card className={`w-full ${wide ? "max-w-4xl" : "max-w-xl"} overflow-hidden border-white/50 bg-card/95 shadow-[var(--shadow-game)] backdrop-blur-xl`}>
+        <div className="border-b bg-muted/35 px-4 py-3 sm:px-7 sm:py-4">
+          <nav className="mx-auto grid max-w-2xl grid-cols-4 gap-1" aria-label="Game setup progress">
+            {setupSteps.map((item, index) => {
+              const isCurrent = index === currentStep;
+              const isComplete = index < currentStep;
+              return (
+                <div
+                  key={item.id}
+                  className="flex min-w-0 items-center gap-1.5 sm:gap-2"
+                  aria-current={isCurrent ? "step" : undefined}
+                  aria-label={`${item.label}: ${isCurrent ? "current step" : isComplete ? "complete" : "not started"}`}
+                >
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-black transition-colors sm:h-8 sm:w-8 ${
+                      isCurrent
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : isComplete
+                          ? "border-success bg-success text-success-foreground"
+                          : "border-border bg-card text-muted-foreground"
+                    }`}
+                  >
+                    {isComplete ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : index + 1}
+                  </span>
+                  <span className={`hidden truncate text-xs font-bold sm:block ${isCurrent ? "text-foreground" : "text-muted-foreground"}`}>{item.label}</span>
+                </div>
+              );
+            })}
+          </nav>
+        </div>
+        <div className="p-5 sm:p-8">
+          <header className="mb-6 text-center sm:mb-8">
+            <p className="mb-2 text-xs font-black uppercase tracking-[0.18em] text-primary">Step {currentStep + 1} of 4</p>
+            <h2 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">{title}</h2>
+            <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">{description}</p>
+          </header>
+          {children}
+        </div>
+      </Card>
+    </div>
+  );
+};
+
 export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
-  const [step, setStep] = useState<"count" | "mode" | "turns" | "names">("count");
+  const [step, setStep] = useState<SetupStep>("count");
   const [playerCount, setPlayerCount] = useState<string>("2");
   const [playerNames, setPlayerNames] = useState<string[]>([]);
   const [totalTurns, setTotalTurns] = useState<string>("5");
@@ -33,6 +127,8 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   const [showSeoContent, setShowSeoContent] = useState<boolean>(false);
   const seoContentRef = useRef<HTMLElement>(null);
   const heroRef = useRef<HTMLElement>(null);
+  const parsedRounds = parseInt(totalTurns);
+  const roundsValid = Number.isInteger(parsedRounds) && parsedRounds >= 1 && parsedRounds <= 50;
 
   // Load saved player names from localStorage on mount
   useEffect(() => {
@@ -95,7 +191,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   };
 
   const handleStart = () => {
-    const players = playerNames.map((name) => ({ name: name.trim() || "Player" }));
+    const players = playerNames.map((name, index) => ({ name: name.trim() || `Player ${index + 1}` }));
     const turns = parseInt(totalTurns);
 
     // Save player names to localStorage for future games
@@ -137,7 +233,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
           name: "How do you play GeoStess?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "To play GeoStess: 1) Select the number of players (1-10), 2) Choose between countries or cities mode, 3) Set the number of turns, 4) Take turns double-clicking on the map to guess locations. Points are awarded based on accuracy - closer guesses earn more points!",
+            text: "To play GeoStess: select the players, choose one of five game modes, set the rounds, and follow the prompt. In map modes, click or tap once to place your guess. Points reward correct or close answers.",
           },
         },
         {
@@ -161,7 +257,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
           name: "What game modes are available in GeoStess?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "GeoStess offers four exciting game modes: Countries mode where you locate countries on the world map, Cities mode where you find major cities with adjustable difficulty, Population Guess where you estimate country populations, and Population Rank where you guess countries' global population rankings.",
+            text: "GeoStess offers five game modes: Countries, Cities, Population Guess, Population Rank, and Flag Recognition. Learning Mode can add hints and educational feedback to any challenge.",
           },
         },
         {
@@ -183,20 +279,22 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
 
   if (step === "names") {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-3 sm:p-4">
-        <Card className="w-full max-w-md p-5 shadow-[var(--shadow-game)] sm:p-8">
-          <div className="space-y-6">
-            <div className="text-center space-y-2">
-              <h2 className="text-3xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-                Enter Player Names
-              </h2>
-              <p className="text-muted-foreground">Customize your player names</p>
-            </div>
+      <SetupShell
+        step="names"
+        title="Name your players"
+        description="These names appear on the turn banner and scoreboard."
+        wide={playerNames.length > 4}
+      >
+        <div className="mb-5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-muted-foreground">
+          <span className="rounded-full bg-primary/10 px-3 py-1.5 text-primary">{modeOptions.find((option) => option.id === gameMode)?.title}</span>
+          <span className="rounded-full bg-muted px-3 py-1.5">{totalTurns} rounds</span>
+          {learningMode && <span className="rounded-full bg-accent/10 px-3 py-1.5 text-accent">Learning mode</span>}
+        </div>
 
-            <div className="space-y-3 max-h-96 overflow-y-auto">
+        <div className="grid max-h-[45dvh] gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
               {playerNames.map((name, index) => (
-                <div key={index} className="space-y-1">
-                  <label htmlFor={`player-${index}`} className="text-sm font-medium">
+                <div key={index} className="space-y-1.5 rounded-xl border bg-background/65 p-3">
+                  <label htmlFor={`player-${index}`} className="text-sm font-bold">
                     Player {index + 1}
                   </label>
                   <Input
@@ -205,309 +303,240 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                     value={name}
                     onChange={(e) => handleNameChange(index, e.target.value)}
                     placeholder={`Player ${index + 1}`}
-                    className="h-12"
+                    className="h-11 bg-card"
                   />
                 </div>
               ))}
-            </div>
+        </div>
 
-            <div className="flex gap-3 pt-4">
-              <Button onClick={() => setStep("turns")} variant="outline" className="flex-1 h-12">
-                Back
-              </Button>
-              <Button onClick={handleStart} className="flex-1 h-12 bg-gradient-to-r from-primary to-secondary">
-                Start Game
-              </Button>
-            </div>
-          </div>
-        </Card>
-      </div>
+        <div className="mt-6 flex gap-3 border-t pt-5">
+          <Button onClick={() => setStep("turns")} variant="outline" className="h-12 flex-1 gap-2">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
+          </Button>
+          <Button onClick={handleStart} className="h-12 flex-[1.35] gap-2 bg-gradient-to-r from-primary to-secondary font-bold">
+            Start game <Gamepad2 className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
+      </SetupShell>
     );
   }
 
   if (step === "mode") {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-3 sm:p-4">
-        <Card className="w-full max-w-md p-5 shadow-[var(--shadow-game)] sm:p-8">
-          <div className="text-center space-y-6">
-            <div className="space-y-2">
-              <h2 className="text-3xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-                Select Game Mode
-              </h2>
-              <p className="text-muted-foreground">Choose what to locate</p>
-            </div>
+      <SetupShell step="mode" title="Select Game Mode" description="Pick one challenge for this game. You can change it next time." wide>
+        <RadioGroup value={gameMode} onValueChange={(value) => setGameMode(value as GameMode)}>
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-3">
+            {modeOptions.map((option) => {
+              const Icon = option.icon;
+              const selected = gameMode === option.id;
+              return (
+                <Label
+                  key={option.id}
+                  htmlFor={`mode-${option.id}`}
+                  className={`relative flex min-h-32 cursor-pointer flex-col items-start gap-2 rounded-2xl border-2 p-3 text-left transition-all focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 sm:min-h-28 sm:flex-row sm:gap-3 sm:p-4 ${
+                    selected ? "border-primary bg-primary/10 shadow-md" : "border-border bg-background/60 hover:border-primary/50 hover:bg-background"
+                  }`}
+                >
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${option.tone}`}>
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 pr-3 sm:pr-5">
+                    <span className="block text-sm font-black leading-tight text-foreground sm:text-base">{option.title}</span>
+                    <span className="mt-1 line-clamp-2 block text-[11px] font-medium leading-snug text-muted-foreground sm:text-xs sm:leading-relaxed">{option.description}</span>
+                  </span>
+                  <RadioGroupItem id={`mode-${option.id}`} value={option.id} className="absolute right-3 top-3" />
+                </Label>
+              );
+            })}
+          </div>
+        </RadioGroup>
 
-            <div className="space-y-6 pt-4">
-              <RadioGroup value={gameMode} onValueChange={(value) => setGameMode(value as GameMode)}>
-                <div className="space-y-3">
-                  <div
-                    className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === "countries" ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}
-                    onClick={() => setGameMode("countries")}
-                  >
-                    <RadioGroupItem value="countries" id="countries" />
-                    <Label htmlFor="countries" className="flex-1 cursor-pointer">
-                      <div className="font-semibold text-base md:text-lg">Countries</div>
-                      <div className="text-xs md:text-sm text-muted-foreground">Find countries on the world map</div>
-                    </Label>
-                  </div>
-
-                  <div
-                    className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === "cities" ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}
-                    onClick={() => setGameMode("cities")}
-                  >
-                    <RadioGroupItem value="cities" id="cities" />
-                    <Label htmlFor="cities" className="flex-1 cursor-pointer">
-                      <div className="font-semibold text-base md:text-lg">Cities</div>
-                      <div className="text-xs md:text-sm text-muted-foreground">Find major cities around the world</div>
-                    </Label>
-                  </div>
-
-                  <div
-                    className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === "population" ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}
-                    onClick={() => setGameMode("population")}
-                  >
-                    <RadioGroupItem value="population" id="population" />
-                    <Label htmlFor="population" className="flex-1 cursor-pointer">
-                      <div className="font-semibold text-base md:text-lg">Population Guess</div>
-                      <div className="text-xs md:text-sm text-muted-foreground">Guess country populations</div>
-                    </Label>
-                  </div>
-
-                  <div
-                    className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === "rank" ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}
-                    onClick={() => setGameMode("rank")}
-                  >
-                    <RadioGroupItem value="rank" id="rank" />
-                    <Label htmlFor="rank" className="flex-1 cursor-pointer">
-                      <div className="font-semibold text-base md:text-lg">Population Rank</div>
-                      <div className="text-xs md:text-sm text-muted-foreground">Guess country population rankings</div>
-                    </Label>
-                  </div>
-
-                  <div
-                    className={`flex items-center space-x-2 md:space-x-3 border-2 rounded-lg p-3 md:p-4 cursor-pointer transition-all ${gameMode === "flags" ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"}`}
-                    onClick={() => setGameMode("flags")}
-                  >
-                    <RadioGroupItem value="flags" id="flags" />
-                    <Label htmlFor="flags" className="flex-1 cursor-pointer">
-                      <div className="font-semibold text-base md:text-lg">Flag Recognition</div>
-                      <div className="text-xs md:text-sm text-muted-foreground">Identify countries by their flags</div>
-                    </Label>
-                  </div>
-                </div>
-              </RadioGroup>
-
-              {/* Learning Mode Toggle - available for all game modes */}
-              <div className="flex items-center justify-between p-4 border-2 border-accent/30 rounded-lg bg-accent/10">
-                <div className="flex-1">
-                  <Label htmlFor="learning-mode" className="text-sm font-medium cursor-pointer">
-                    🎓 Learning Mode
-                  </Label>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Practice with hints, no time pressure, and educational feedback
-                  </p>
-                </div>
-                <Switch id="learning-mode" checked={learningMode} onCheckedChange={setLearningMode} />
-              </div>
-
-              {gameMode === "cities" && (
-                <div className="space-y-4 pt-2">
-                  <div className="space-y-3">
-                    <Label className="text-sm font-medium">Difficulty (scoring radius multiplier)</Label>
-                    <div className="space-y-2">
-                      <Slider
-                        value={[radiusMultiplier]}
-                        onValueChange={(value) => setRadiusMultiplier(value[0])}
-                        min={0.5}
-                        max={2}
-                        step={0.1}
-                        className="w-full"
-                      />
-                      <div className="flex justify-between text-xs text-muted-foreground">
-                        <span>Harder (×{radiusMultiplier.toFixed(1)})</span>
-                        <span>{radiusMultiplier === 1 ? "Normal" : radiusMultiplier < 1 ? "Hard" : "Easy"}</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Lower values require more precision for high scores
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between p-4 border border-border rounded-lg bg-background/50">
-                    <div className="flex-1">
-                      <Label htmlFor="hide-country" className="text-sm font-medium cursor-pointer">
-                        Hide country name (Expert Mode)
-                      </Label>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Show only city name without country for extra challenge
-                      </p>
-                    </div>
-                    <Switch id="hide-country" checked={hideCountryName} onCheckedChange={setHideCountryName} />
-                  </div>
-                </div>
-              )}
-
-              <div className="flex gap-3 pt-4">
-                <Button onClick={() => setStep("count")} variant="outline" className="flex-1 h-12">
-                  Back
-                </Button>
-                <Button onClick={handleModeSubmit} className="flex-1 h-12 bg-gradient-to-r from-primary to-secondary">
-                  Next: Set Turns
-                </Button>
-              </div>
+        <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-accent/30 bg-accent/10 p-4">
+          <div className="flex min-w-0 gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
+              <GraduationCap className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <Label htmlFor="learning-mode" className="cursor-pointer font-black">Learning Mode</Label>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Add hints and educational feedback while you practise.</p>
             </div>
           </div>
-        </Card>
-      </div>
+          <Switch id="learning-mode" checked={learningMode} onCheckedChange={setLearningMode} />
+        </div>
+
+        {gameMode === "cities" && (
+          <div className="mt-4 grid gap-4 rounded-2xl border bg-muted/30 p-4 sm:grid-cols-2">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <Label className="font-black">Scoring difficulty</Label>
+                <span className="rounded-full bg-card px-2.5 py-1 text-xs font-bold text-primary shadow-sm">
+                  {radiusMultiplier === 1 ? "Normal" : radiusMultiplier < 1 ? "Hard" : "Easy"}
+                </span>
+              </div>
+              <Slider value={[radiusMultiplier]} onValueChange={(value) => setRadiusMultiplier(value[0])} min={0.5} max={2} step={0.1} aria-label="City scoring difficulty" />
+              <p className="text-xs text-muted-foreground">Smaller scoring radius means your guess must be more precise.</p>
+            </div>
+            <div className="flex items-center justify-between gap-4 rounded-xl border bg-card/70 p-3">
+              <div>
+                <Label htmlFor="hide-country" className="cursor-pointer font-black">Hide country name</Label>
+                <p className="mt-0.5 text-xs text-muted-foreground">Show only the city for an expert challenge.</p>
+              </div>
+              <Switch id="hide-country" checked={hideCountryName} onCheckedChange={setHideCountryName} />
+            </div>
+          </div>
+        )}
+
+        <div className="mt-6 flex gap-3 border-t pt-5">
+          <Button onClick={() => setStep("count")} variant="outline" className="h-12 flex-1 gap-2">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
+          </Button>
+          <Button onClick={handleModeSubmit} className="h-12 flex-[1.35] gap-2 bg-gradient-to-r from-primary to-secondary font-bold">
+            Choose rounds <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
+      </SetupShell>
     );
   }
 
   if (step === "turns") {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-3 sm:p-4">
-        <Card className="w-full max-w-md p-5 shadow-[var(--shadow-game)] sm:p-8">
-          <div className="text-center space-y-6">
-            <div className="space-y-2">
-              <h2 className="text-3xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-                Set Game Length
-              </h2>
-              <p className="text-muted-foreground">How many rounds? (Each round = all players take a turn)</p>
-            </div>
-
-            <div className="space-y-4 pt-4">
-              <div className="space-y-2">
-                <label htmlFor="turns" className="text-sm font-medium">
-                  Number of Rounds
-                </label>
-                <Input
-                  id="turns"
-                  type="number"
-                  min="1"
-                  max="50"
-                  value={totalTurns}
-                  onChange={(e) => setTotalTurns(e.target.value)}
-                  className="text-center text-2xl font-bold h-14"
-                />
-                <p className="text-xs text-muted-foreground">
-                  {parseInt(totalTurns) || 1} round{parseInt(totalTurns) !== 1 ? "s" : ""} = {playerCount} players ×{" "}
-                  {totalTurns} = {(parseInt(playerCount) || 0) * (parseInt(totalTurns) || 0)} total guesses
-                </p>
-              </div>
-
-              <div className="flex gap-3 pt-4">
-                <Button onClick={() => setStep("mode")} variant="outline" className="flex-1 h-12">
-                  Back
-                </Button>
-                <Button onClick={handleTurnsSubmit} className="flex-1 h-12 bg-gradient-to-r from-primary to-secondary">
-                  Next: Player Names
-                </Button>
-              </div>
-            </div>
+      <SetupShell step="turns" title="Set Game Length" description="One round gives every player one turn.">
+        <div className="mx-auto max-w-sm space-y-4">
+          <label htmlFor="turns" className="block text-center text-sm font-black">Number of Rounds</label>
+          <Input
+            id="turns"
+            type="number"
+            min="1"
+            max="50"
+            value={totalTurns}
+            onChange={(e) => setTotalTurns(e.target.value)}
+            aria-invalid={!roundsValid}
+            aria-describedby="rounds-help"
+            className="h-20 bg-background/70 text-center text-4xl font-black tabular-nums"
+          />
+          <div className="grid grid-cols-3 gap-2" aria-label="Suggested round counts">
+            {[3, 5, 10].map((value) => (
+              <Button key={value} type="button" variant={totalTurns === String(value) ? "secondary" : "outline"} onClick={() => setTotalTurns(String(value))}>
+                {value} rounds
+              </Button>
+            ))}
           </div>
-        </Card>
-      </div>
+          <div id="rounds-help" className={`rounded-2xl border p-4 text-center ${roundsValid ? "bg-primary/5" : "border-destructive/30 bg-destructive/10"}`}>
+            {roundsValid ? (
+              <>
+                <p className="text-sm font-bold text-foreground">
+                  {playerCount} player{parseInt(playerCount) === 1 ? "" : "s"} × {parsedRounds} round{parsedRounds === 1 ? "" : "s"}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">{(parseInt(playerCount) || 0) * parsedRounds} total guesses</p>
+              </>
+            ) : (
+              <p className="text-sm font-bold text-destructive">Enter a number from 1 to 50.</p>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-6 flex gap-3 border-t pt-5">
+          <Button onClick={() => setStep("mode")} variant="outline" className="h-12 flex-1 gap-2">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
+          </Button>
+          <Button onClick={handleTurnsSubmit} disabled={!roundsValid} className="h-12 flex-[1.35] gap-2 bg-gradient-to-r from-primary to-secondary font-bold">
+            Name players <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
+      </SetupShell>
     );
   }
 
   return (
-    <div className="min-h-[100dvh] bg-gradient-to-br from-primary via-secondary to-accent bg-[length:200%_200%] animate-gradient-shift">
-      <main className="container mx-auto px-3 py-4 sm:px-4 sm:py-8">
-        {/* Hero Section - Centered */}
-        <section ref={heroRef} className="flex min-h-[100dvh] flex-col items-center justify-center py-4">
-          <Card className="w-full max-w-md border-2 border-primary/20 p-5 shadow-[var(--shadow-game)] sm:p-10">
-            <div className="space-y-6 text-center sm:space-y-8">
-              <div className="space-y-3">
-                <h1 className="text-5xl font-bold bg-gradient-to-r from-primary via-secondary to-accent bg-[length:200%_200%] bg-clip-text text-transparent animate-gradient-shift sm:text-6xl">
-                  GeoStess
-                </h1>
-                <p className="text-lg font-medium text-muted-foreground sm:text-xl">Master geography with GeoStess</p>
-                <p className="text-sm text-muted-foreground/80">
-                  Test your knowledge of locations, flags, and populations
-                </p>
-              </div>
+    <div className="geo-backdrop min-h-[100dvh]">
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <section ref={heroRef} className="grid min-h-[calc(100dvh-3rem)] items-center gap-8 py-4 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
+          <div className="text-white">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-black uppercase tracking-[0.16em] backdrop-blur">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" /> Free geography game
+            </div>
+            <h1 className="text-5xl font-black tracking-[-0.05em] sm:text-6xl lg:text-7xl">GeoStess</h1>
+            <p className="mt-4 max-w-xl text-2xl font-black leading-tight text-white sm:text-3xl">Explore the world. Make your guess. Learn every round.</p>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-sky-100/85 sm:text-lg">Five quick challenges for solo play, one-device groups, classrooms, and online rooms.</p>
 
-              <div className="space-y-4 pt-2">
-                <div className="space-y-2">
-                  <label htmlFor="players" className="text-sm font-medium text-foreground">
-                    Number of Players
-                  </label>
-                  <Input
-                    id="players"
-                    type="number"
-                    min="1"
-                    max="10"
-                    value={playerCount}
-                    onChange={(e) => setPlayerCount(e.target.value)}
-                    className="text-center text-3xl font-bold h-16 border-2 border-primary/30 focus:border-primary"
-                  />
+            <p className="mt-4 text-xs font-bold text-sky-100/75 lg:hidden">5 modes · 1–10 local players · optional learning support</p>
+            <div className="mt-7 hidden max-w-xl gap-3 lg:grid lg:grid-cols-3">
+              {[
+                { icon: MapPinned, title: "5 game modes", detail: "Maps, flags and population" },
+                { icon: Users, title: "1–10 local players", detail: "Take turns on one device" },
+                { icon: GraduationCap, title: "Learning support", detail: "Optional hints and feedback" },
+              ].map(({ icon: Icon, title, detail }) => (
+                <div key={title} className="rounded-2xl border border-white/15 bg-slate-950/20 p-3.5 backdrop-blur-sm">
+                  <Icon className="h-5 w-5 text-sky-300" aria-hidden="true" />
+                  <p className="mt-2 text-sm font-black">{title}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-sky-100/70">{detail}</p>
                 </div>
+              ))}
+            </div>
+          </div>
 
-                <div className="pt-2 space-y-2">
-                  <Button
-                    onClick={handleCountSubmit}
-                    size="lg"
-                    className="w-full h-16 text-xl font-bold bg-gradient-to-r from-accent via-primary to-secondary via-accent bg-[length:300%_300%] animate-gradient-shift hover:opacity-90 transition-all hover:scale-[1.02] shadow-lg"
-                  >
-                    Start Playing
-                  </Button>
-                  <Link to="/multiplayer" className="block">
-                    <Button variant="outline" size="lg" className="h-14 w-full border-2 bg-card/80 text-base font-bold">
-                      🌍 Play Online
-                    </Button>
-                  </Link>
-                  <p className="text-xs text-muted-foreground">Next: Choose your game mode</p>
+          <Card className="overflow-hidden border-white/55 bg-card/95 shadow-[0_28px_80px_-28px_hsl(220_55%_5%/0.65)] backdrop-blur-xl">
+            <div className="border-b bg-primary/5 p-5 sm:p-6">
+              <div className="flex items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg">
+                  <Gamepad2 className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-primary">Local play</p>
+                  <h2 className="mt-1 text-2xl font-black tracking-tight">Start on this device</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Works offline after your first visit.</p>
                 </div>
               </div>
+            </div>
 
-              <div className="pt-2 space-y-2 text-sm text-muted-foreground border-t border-border pt-6">
-                <p className="font-semibold text-foreground">5 Game Modes:</p>
-                <ul className="text-left space-y-1.5 text-xs">
-                  <li>
-                    🗺️ <strong>Countries:</strong> Find countries on the world map
-                  </li>
-                  <li>
-                    🏙️ <strong>Cities:</strong> Locate major cities worldwide
-                  </li>
-                  <li>
-                    👥 <strong>Population Guess:</strong> Estimate country populations
-                  </li>
-                  <li>
-                    🏅 <strong>Population Rank:</strong> Guess world rankings
-                  </li>
-                  <li>
-                    🚩 <strong>Flag Recognition:</strong> Identify countries by flags
-                  </li>
-                  <li>
-                    🎓 <strong>Learning Mode:</strong> Practice with hints & feedback
-                  </li>
-                </ul>
-                <Link to="/statistics" className="block w-full mt-4">
-                  <Button variant="outline" className="w-full">
-                    📊 View Statistics
-                  </Button>
-                </Link>
+            <div className="space-y-5 p-5 sm:p-6">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="players" className="text-sm font-black text-foreground">Players on this device</label>
+                  <span className="text-xs font-semibold text-muted-foreground">1–10</span>
+                </div>
+                <Input
+                  id="players"
+                  type="number"
+                  min="1"
+                  max="10"
+                  value={playerCount}
+                  onChange={(e) => setPlayerCount(e.target.value)}
+                  aria-describedby="players-help"
+                  className="h-16 border-2 border-primary/25 bg-background/70 text-center text-3xl font-black tabular-nums focus-visible:border-primary"
+                />
+                <p id="players-help" className="text-xs text-muted-foreground">Everyone takes a turn before the next round begins.</p>
               </div>
+
+              <Button
+                onClick={handleCountSubmit}
+                disabled={parseInt(playerCount) < 1 || parseInt(playerCount) > 10 || !Number.isFinite(parseInt(playerCount))}
+                size="lg"
+                className="h-14 w-full gap-2 bg-gradient-to-r from-accent to-primary text-base font-black shadow-lg"
+              >
+                Choose game mode <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+
+              <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground" aria-hidden="true">
+                <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
+              </div>
+
+              <Button asChild variant="outline" size="lg" className="h-14 w-full gap-2 border-2 text-base font-black">
+                <Link to="/multiplayer"><Radio className="h-4 w-4 text-accent" aria-hidden="true" /> Play online with friends</Link>
+              </Button>
+              <p className="text-center text-xs text-muted-foreground">Online rooms let everyone play from their own device.</p>
+
+              <Button asChild variant="ghost" className="w-full gap-2 text-muted-foreground">
+                <Link to="/statistics"><Trophy className="h-4 w-4" aria-hidden="true" /> View local statistics</Link>
+              </Button>
             </div>
           </Card>
 
-          {/* Scroll Down Arrow */}
-          <button
-            onClick={handleToggleSeoContent}
-            className="mt-12 animate-bounce hover:scale-110 transition-transform focus:outline-none"
-            aria-label="Show more information"
-          >
-            <svg
-              className={`w-8 h-8 text-white/70 transition-transform duration-300 ${showSeoContent ? "rotate-180" : ""}`}
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
-            </svg>
-          </button>
+          <div className="flex justify-center lg:col-span-2">
+            <Button onClick={handleToggleSeoContent} variant="ghost" className="gap-2 text-white/80 hover:bg-white/10 hover:text-white" aria-label="Show more information">
+              <Globe2 className="h-4 w-4" aria-hidden="true" /> Learn more about GeoStess
+            </Button>
+          </div>
         </section>
 
         {/* SEO Content Section */}
@@ -521,7 +550,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                 multiple engaging ways to learn and test your skills.
               </p>
               <p className="text-muted-foreground mb-4">
-                Play solo or compete with up to 10 friends in this educational geography challenge. Choose from four
+                Play solo or compete with friends in this educational geography challenge. Choose from five
                 exciting game modes:
               </p>
               <ul className="space-y-2 text-muted-foreground ml-4">
@@ -538,6 +567,9 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                 <li>
                   <strong>🏆 Population Rank:</strong> Challenge yourself to guess where countries rank in global
                   population
+                </li>
+                <li>
+                  <strong>🚩 Flag Recognition:</strong> Identify countries from their flags
                 </li>
               </ul>
             </article>
@@ -563,7 +595,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                   </AccordionTrigger>
                   <AccordionContent className="text-muted-foreground pt-2">
                     To play GeoStess: 1) Select the number of players (1-10), 2) Choose between countries or cities
-                    mode, 3) Set the number of turns, 4) Take turns double-clicking on the map to guess locations.
+                    mode, 3) Set the number of rounds, 4) Follow the prompt and click or tap once to place map guesses.
                     Points are awarded based on accuracy - closer guesses earn more points!
                   </AccordionContent>
                 </AccordionItem>
@@ -593,10 +625,11 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                     What game modes are available in GeoStess?
                   </AccordionTrigger>
                   <AccordionContent className="text-muted-foreground pt-2">
-                    GeoStess offers four exciting game modes: <strong>Countries</strong> mode where you locate countries
+                    GeoStess offers five game modes: <strong>Countries</strong> mode where you locate countries
                     on the world map, <strong>Cities</strong> mode where you find major cities around the globe with
                     adjustable difficulty, <strong>Population Guess</strong> where you estimate country populations, and{" "}
-                    <strong>Population Rank</strong> where you guess where countries rank globally by population.
+                    <strong>Population Rank</strong> where you guess where countries rank globally by population, and{" "}
+                    <strong>Flag Recognition</strong> where you identify countries from their flags.
                   </AccordionContent>
                 </AccordionItem>
 
@@ -660,7 +693,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                 <li className="flex items-start gap-2">
                   <span className="text-primary font-bold">✓</span>
                   <span>
-                    <strong>Four Game Modes:</strong> Map-based and population challenges for varied gameplay
+                    <strong>Five Game Modes:</strong> Map, population, and flag challenges for varied gameplay
                   </span>
                 </li>
                 <li className="flex items-start gap-2">

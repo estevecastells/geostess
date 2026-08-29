@@ -19,6 +19,7 @@ describe("ScoreBoard", () => {
     expect(screen.getByText("124km")).toBeInTheDocument();
     expect(screen.getByText("750")).toBeInTheDocument();
     expect(screen.getByText("1000")).toBeInTheDocument();
+    expect(screen.getByText("Turn")).toBeInTheDocument();
   });
 
   it("cycles the visual palette for more than ten players", () => {

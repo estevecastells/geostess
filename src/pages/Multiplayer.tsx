@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Copy, Crown, Gamepad2, Loader2, LogOut, Play, Radio, Users } from "lucide-react";
+import { ArrowLeft, Check, Copy, Crown, Gamepad2, Hash, Loader2, LogOut, Play, Radio, Share2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -157,8 +157,8 @@ export default function Multiplayer() {
 
   if (!session) {
     return (
-      <main className="min-h-[100dvh] bg-gradient-to-br from-primary via-secondary to-accent px-3 py-5 sm:p-4 sm:py-10">
-        <div className="mx-auto w-full max-w-4xl space-y-5 sm:space-y-6">
+      <main className="geo-backdrop min-h-[100dvh] px-3 py-5 sm:px-6 sm:py-8">
+        <div className="mx-auto w-full max-w-5xl space-y-5">
           <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-white/90 hover:text-white">
             <ArrowLeft className="h-4 w-4" />
             Back to local play
@@ -166,45 +166,65 @@ export default function Multiplayer() {
 
           {error && <div role="alert" className="rounded-xl border border-destructive/30 bg-card px-4 py-3 text-sm font-semibold text-destructive shadow-lg">{error}</div>}
 
-          <Card className="overflow-hidden border-2 border-white/20 bg-card/95 shadow-[var(--shadow-game)] backdrop-blur">
-            <CardHeader className="space-y-4 p-5 text-center sm:p-6">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-secondary text-white shadow-lg sm:h-16 sm:w-16">
-                <Users className="h-8 w-8" />
+          <Card className="overflow-hidden border-white/50 bg-card/95 shadow-[var(--shadow-game)] backdrop-blur-xl">
+            <CardHeader className="border-b bg-primary/5 p-5 sm:p-7">
+              <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-secondary text-white shadow-lg">
+                  <Users className="h-7 w-7" aria-hidden="true" />
+                </div>
+                <div>
+                  <Badge className="mb-2 gap-1.5"><Radio className="h-3.5 w-3.5" aria-hidden="true" /> Live multiplayer</Badge>
+                  <h1 className="text-3xl font-black tracking-tight sm:text-4xl">Play GeoStess together</h1>
+                  <CardDescription className="mt-1.5 text-sm sm:text-base">One player hosts, friends join with a six-character room code.</CardDescription>
+                </div>
               </div>
-              <div className="space-y-2">
-                <Badge className="gap-1.5"><Radio className="h-3.5 w-3.5" /> Live multiplayer</Badge>
-                <CardTitle className="text-3xl sm:text-4xl">Play GeoStess together</CardTitle>
-                <CardDescription className="text-base">Create a room, share the short code, and compete from separate devices.</CardDescription>
-              </div>
+              <ol className="mt-5 grid grid-cols-3 gap-2 text-center text-xs font-bold text-muted-foreground" aria-label="How online rooms work">
+                <li className="rounded-xl border bg-card/70 px-2 py-2.5"><span className="text-primary">1.</span> Create</li>
+                <li className="rounded-xl border bg-card/70 px-2 py-2.5"><span className="text-primary">2.</span> Share code</li>
+                <li className="rounded-xl border bg-card/70 px-2 py-2.5"><span className="text-primary">3.</span> Take turns</li>
+              </ol>
             </CardHeader>
 
-            <CardContent className="grid gap-4 p-3 pt-0 sm:p-6 sm:pt-0 md:grid-cols-2 md:p-8 md:pt-2">
-              <form onSubmit={createRoom} className="space-y-4 rounded-xl border-2 border-primary/20 bg-primary/5 p-4 sm:p-5">
+            <CardContent className="grid gap-4 p-3 sm:p-6 md:grid-cols-2 md:p-7">
+              <form onSubmit={createRoom} className={`${joinCode ? "order-2 md:order-1" : ""} space-y-4 rounded-2xl border-2 border-primary/25 bg-primary/5 p-4 sm:p-5`}>
                 <div>
-                  <h2 className="flex items-center gap-2 text-xl font-bold"><Gamepad2 className="h-5 w-5 text-primary" /> Create a room</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Choose the game and invite up to nine friends.</p>
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-primary">Host</p>
+                  <h2 className="mt-1 flex items-center gap-2 text-xl font-black"><Gamepad2 className="h-5 w-5 text-primary" aria-hidden="true" /> Create a room</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Choose the challenge, then share the room code.</p>
                 </div>
-                <Input value={createName} onChange={(event) => setCreateName(event.target.value)} placeholder="Your nickname" aria-label="Nickname for a new room" maxLength={24} required />
-                <div className="grid grid-cols-2 gap-2">
-                  <Button type="button" variant={mode === "countries" ? "secondary" : "outline"} onClick={() => setMode("countries")}>Countries</Button>
-                  <Button type="button" variant={mode === "cities" ? "secondary" : "outline"} onClick={() => setMode("cities")}>Cities</Button>
-                </div>
-                <label className="block space-y-1 text-sm font-semibold">
-                  Rounds
-                  <Input type="number" min="1" max="20" value={rounds} onChange={(event) => setRounds(event.target.value)} className="mt-1" aria-label="Rounds for the new room" />
-                </label>
+                <label htmlFor="create-name" className="block text-sm font-black">Your nickname</label>
+                <Input id="create-name" value={createName} onChange={(event) => setCreateName(event.target.value)} placeholder="e.g. Atlas" aria-label="Nickname for a new room" maxLength={24} required />
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-black">Game</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button type="button" variant={mode === "countries" ? "secondary" : "outline"} aria-pressed={mode === "countries"} onClick={() => setMode("countries")} className="gap-1.5">
+                      {mode === "countries" && <Check className="h-4 w-4" aria-hidden="true" />} Countries
+                    </Button>
+                    <Button type="button" variant={mode === "cities" ? "secondary" : "outline"} aria-pressed={mode === "cities"} onClick={() => setMode("cities")} className="gap-1.5">
+                      {mode === "cities" && <Check className="h-4 w-4" aria-hidden="true" />} Cities
+                    </Button>
+                  </div>
+                </fieldset>
+                <label htmlFor="create-rounds" className="block text-sm font-black">Rounds <span className="font-medium text-muted-foreground">· 1–20</span></label>
+                <Input id="create-rounds" type="number" min="1" max="20" value={rounds} onChange={(event) => setRounds(event.target.value)} aria-label="Rounds for the new room" />
                 <Button disabled={pendingAction !== null} className="h-12 w-full bg-gradient-to-r from-primary to-secondary text-base font-bold">
                   {pendingAction === "create" ? <Loader2 className="h-5 w-5 animate-spin" /> : "Create room"}
                 </Button>
               </form>
 
-              <form onSubmit={joinRoom} className="space-y-4 rounded-xl border-2 border-accent/30 bg-accent/5 p-4 sm:p-5">
+              <form onSubmit={joinRoom} className={`${joinCode ? "order-1 md:order-2" : ""} space-y-4 rounded-2xl border-2 border-accent/30 bg-accent/5 p-4 sm:p-5`}>
                 <div>
-                  <h2 className="flex items-center gap-2 text-xl font-bold"><Users className="h-5 w-5 text-accent" /> Join friends</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Enter the room code your host shared.</p>
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-accent">Guest</p>
+                  <h2 className="mt-1 flex items-center gap-2 text-xl font-black"><Share2 className="h-5 w-5 text-accent" aria-hidden="true" /> Join a room</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Use the code shown on your host&apos;s screen.</p>
                 </div>
-                <Input value={joinName} onChange={(event) => setJoinName(event.target.value)} placeholder="Your nickname" aria-label="Nickname for joining a room" maxLength={24} required />
-                <Input value={joinCode} onChange={(event) => setJoinCode(event.target.value.toUpperCase())} placeholder="ROOM CODE" className="text-center font-mono text-xl uppercase tracking-[0.2em]" aria-label="Room code" maxLength={6} required />
+                <label htmlFor="join-name" className="block text-sm font-black">Your nickname</label>
+                <Input id="join-name" value={joinName} onChange={(event) => setJoinName(event.target.value)} placeholder="e.g. Voyager" aria-label="Nickname for joining a room" maxLength={24} autoFocus={Boolean(joinCode)} required />
+                <label htmlFor="join-code" className="block text-sm font-black">Six-character room code</label>
+                <div className="relative">
+                  <Hash className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                  <Input id="join-code" value={joinCode} onChange={(event) => setJoinCode(event.target.value.toUpperCase())} placeholder="ABC123" className="pl-9 text-center font-mono text-xl uppercase tracking-[0.2em]" aria-label="Room code" maxLength={6} required />
+                </div>
                 <Button disabled={pendingAction !== null} className="h-12 w-full bg-gradient-to-r from-accent to-primary text-base font-bold">
                   {pendingAction === "join" ? <Loader2 className="h-5 w-5 animate-spin" /> : "Join room"}
                 </Button>
@@ -286,13 +306,18 @@ export default function Multiplayer() {
 
   if (room.status === "finished") {
     const ranking = [...room.players].sort((a, b) => b.score - a.score);
+    const winners = ranking.filter((player) => player.score === (ranking[0]?.score ?? 0));
     return (
       <main className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent p-4">
         <Card className="w-full max-w-lg space-y-6 p-6 text-center shadow-[var(--shadow-game)] sm:p-10">
           <div className="text-5xl">🏆</div>
           <div>
             <h1 className="text-4xl font-black text-primary">Game over!</h1>
-            <p className="mt-2 text-muted-foreground">{ranking[0]?.name} wins with {ranking[0]?.score ?? 0} points.</p>
+            <p className="mt-2 text-muted-foreground">
+              {winners.length > 1
+                ? `${winners.map((player) => player.name).join(" & ")} tie with ${ranking[0]?.score ?? 0} points.`
+                : `${ranking[0]?.name} wins with ${ranking[0]?.score ?? 0} points.`}
+            </p>
           </div>
           <div className="space-y-2 text-left">
             {ranking.map((player, index) => (
@@ -302,7 +327,7 @@ export default function Multiplayer() {
               </div>
             ))}
           </div>
-          <Button onClick={leaveRoom} className="h-12 w-full">Create or join another room</Button>
+          <Button onClick={leaveRoom} className="h-12 w-full">Back to rooms</Button>
         </Card>
       </main>
     );
@@ -316,6 +341,9 @@ export default function Multiplayer() {
     distance: room.result.distance,
   } : null;
   const waitingText = currentPlayer ? `Waiting for ${currentPlayer.name}…` : "Waiting for the next player…";
+  const turnStatus = room.phase === "result" && room.result
+    ? `${room.result.playerName} · +${room.result.points} pts · Answer: ${room.result.answer}`
+    : `${currentPlayer?.name ?? "Next player"}'s turn`;
 
   return (
     <main className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-map-bg">
@@ -327,9 +355,9 @@ export default function Multiplayer() {
         <div className="min-w-0 text-center">
           <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground sm:text-sm">Find this {room.mode === "cities" ? "city" : "country"}</div>
           <div className="break-words text-base font-black leading-tight text-primary sm:text-2xl lg:text-3xl">{room.question?.label}</div>
-          <div className="truncate text-[11px] font-semibold text-foreground/70 sm:text-sm">{currentPlayer?.name}&apos;s turn</div>
+          <div className="truncate text-[11px] font-semibold text-foreground/70 sm:text-sm">{turnStatus}</div>
         </div>
-        <Badge variant="outline" className="shrink-0 font-mono">{room.code}</Badge>
+        <Badge variant="outline" className="shrink-0 gap-1 font-mono" aria-label={`Room code ${room.code}`}><span className="hidden font-sans sm:inline">Room</span> {room.code}</Badge>
       </header>
 
       {error && <div role="alert" className="absolute inset-x-3 top-24 z-50 rounded-lg bg-destructive px-3 py-2 text-center text-sm font-semibold text-destructive-foreground shadow-lg">{error}</div>}
@@ -343,18 +371,13 @@ export default function Multiplayer() {
           instruction={room.you.isCurrentPlayer ? undefined : waitingText}
         />
         {pendingAction === "guess" && <div className="absolute inset-0 z-40 flex items-center justify-center bg-map-bg/30"><Loader2 className="h-9 w-9 animate-spin text-white" /></div>}
-        {room.phase === "result" && room.result && (
-          <div className="absolute left-2 top-2 z-30 rounded-lg border bg-card/95 px-3 py-2 text-xs font-semibold shadow-lg sm:left-4 sm:top-4 sm:text-sm">
-            {room.result.playerName}: +{room.result.points} pts · {room.result.answer}
-          </div>
-        )}
         {room.phase === "result" && room.you.isHost && (
           <Button onClick={nextTurn} disabled={pendingAction !== null} className="absolute bottom-4 left-1/2 z-40 h-12 -translate-x-1/2 bg-gradient-to-r from-accent to-primary px-6 text-base font-bold shadow-[var(--shadow-game)] sm:bottom-8">
             {pendingAction === "advance" ? <Loader2 className="h-5 w-5 animate-spin" /> : "Next turn →"}
           </Button>
         )}
         {room.phase === "result" && !room.you.isHost && (
-          <div className="absolute bottom-4 left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full bg-card/95 px-4 py-2 text-xs font-semibold shadow-lg sm:bottom-8">Host is advancing the game…</div>
+          <div className="absolute bottom-4 left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full bg-card/95 px-4 py-2 text-xs font-semibold shadow-lg sm:bottom-8">Waiting for the host to continue…</div>
         )}
       </div>
 

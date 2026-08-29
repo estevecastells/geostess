@@ -98,7 +98,7 @@ describe("GameBoard flows", () => {
     expect(await screen.findByRole("heading", { name: "Game Over!" })).toBeInTheDocument();
     expect(screen.getByText(/Winner:/)).toHaveTextContent("Jessie");
     await waitFor(() => expect(updateStatisticsMock).toHaveBeenCalledWith("countries", 1000, 1000));
-    await user.click(screen.getByRole("button", { name: "Play Again" }));
+    await user.click(screen.getByRole("button", { name: "Set up another game" }));
     expect(onRestart).toHaveBeenCalledOnce();
   });
 
@@ -159,5 +159,23 @@ describe("GameBoard flows", () => {
 
     expect(await screen.findByText("with 1000 points!")).toBeInTheDocument();
     expect(screen.getByText(/Winner:/)).toHaveTextContent("Jessie");
+  });
+
+  it("reports a tied game instead of choosing an arbitrary winner", async () => {
+    const user = userEvent.setup();
+    render(
+      <GameBoard
+        {...baseProps}
+        players={[{ name: "Jessie" }, { name: "Esteve" }]}
+        gameMode="flags"
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Wrong flag" }));
+    await user.click(screen.getByRole("button", { name: /Next Turn/ }));
+    await user.click(screen.getByRole("button", { name: "Wrong flag" }));
+    await user.click(screen.getByRole("button", { name: /Next Turn/ }));
+
+    expect(await screen.findByText(/Tie:/)).toHaveTextContent("Jessie & Esteve");
   });
 });

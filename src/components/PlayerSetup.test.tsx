@@ -20,10 +20,10 @@ describe("PlayerSetup", () => {
     const user = userEvent.setup();
     renderSetup();
 
-    const count = screen.getByLabelText("Number of Players");
+    const count = screen.getByLabelText("Players on this device");
     await user.clear(count);
     await user.type(count, "0");
-    await user.click(screen.getByRole("button", { name: "Start Playing" }));
+    await user.click(screen.getByRole("button", { name: "Choose game mode" }));
 
     expect(screen.getByRole("heading", { name: "GeoStess" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Select Game Mode" })).not.toBeInTheDocument();
@@ -34,21 +34,21 @@ describe("PlayerSetup", () => {
     localStorage.setItem("geostess-player-names", JSON.stringify(["Jessie", "Esteve"]));
     const { onStartGame } = renderSetup();
 
-    await user.click(screen.getByRole("button", { name: "Start Playing" }));
+    await user.click(screen.getByRole("button", { name: "Choose game mode" }));
     await user.click(screen.getByText("Flag Recognition"));
     await user.click(screen.getByRole("switch", { name: /Learning Mode/ }));
-    await user.click(screen.getByRole("button", { name: "Next: Set Turns" }));
+    await user.click(screen.getByRole("button", { name: "Choose rounds" }));
 
     const rounds = screen.getByLabelText("Number of Rounds");
     await user.clear(rounds);
     await user.type(rounds, "3");
-    await user.click(screen.getByRole("button", { name: "Next: Player Names" }));
+    await user.click(screen.getByRole("button", { name: "Name players" }));
 
     expect(screen.getByDisplayValue("Jessie")).toBeInTheDocument();
     const secondName = screen.getByLabelText("Player 2");
     await user.clear(secondName);
     await user.type(secondName, "  Geo Friend  ");
-    await user.click(screen.getByRole("button", { name: "Start Game" }));
+    await user.click(screen.getByRole("button", { name: "Start game" }));
 
     expect(onStartGame).toHaveBeenCalledWith(
       [{ name: "Jessie" }, { name: "Geo Friend" }],
@@ -65,26 +65,26 @@ describe("PlayerSetup", () => {
     const user = userEvent.setup();
     const { onStartGame } = renderSetup();
 
-    const count = screen.getByLabelText("Number of Players");
+    const count = screen.getByLabelText("Players on this device");
     await user.clear(count);
     await user.type(count, "1");
-    await user.click(screen.getByRole("button", { name: "Start Playing" }));
+    await user.click(screen.getByRole("button", { name: "Choose game mode" }));
     await user.click(screen.getByText("Cities"));
     await user.click(screen.getByRole("switch", { name: /Hide country name/ }));
 
     const slider = screen.getByRole("slider");
     slider.focus();
     await user.keyboard("{ArrowLeft}{ArrowLeft}");
-    await user.click(screen.getByRole("button", { name: "Next: Set Turns" }));
+    await user.click(screen.getByRole("button", { name: "Choose rounds" }));
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByRole("heading", { name: "Select Game Mode" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Next: Set Turns" }));
-    await user.click(screen.getByRole("button", { name: "Next: Player Names" }));
+    await user.click(screen.getByRole("button", { name: "Choose rounds" }));
+    await user.click(screen.getByRole("button", { name: "Name players" }));
 
     await user.clear(screen.getByLabelText("Player 1"));
-    await user.click(screen.getByRole("button", { name: "Start Game" }));
+    await user.click(screen.getByRole("button", { name: "Start game" }));
 
-    expect(onStartGame).toHaveBeenCalledWith([{ name: "Player" }], 5, "cities", 0.8, true, false);
+    expect(onStartGame).toHaveBeenCalledWith([{ name: "Player 1" }], 5, "cities", 0.8, true, false);
   });
 
   it("rejects out-of-range rounds and tolerates invalid saved names", async () => {
@@ -92,13 +92,15 @@ describe("PlayerSetup", () => {
     localStorage.setItem("geostess-player-names", "not-json");
     renderSetup();
 
-    await user.click(screen.getByRole("button", { name: "Start Playing" }));
-    await user.click(screen.getByRole("button", { name: "Next: Set Turns" }));
+    await user.click(screen.getByRole("button", { name: "Choose game mode" }));
+    await user.click(screen.getByRole("button", { name: "Choose rounds" }));
     const rounds = screen.getByLabelText("Number of Rounds");
     await user.clear(rounds);
     await user.type(rounds, "51");
-    await user.click(screen.getByRole("button", { name: "Next: Player Names" }));
+    const continueButton = screen.getByRole("button", { name: "Name players" });
 
+    expect(continueButton).toBeDisabled();
+    expect(screen.getByText("Enter a number from 1 to 50.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Set Game Length" })).toBeInTheDocument();
   });
 

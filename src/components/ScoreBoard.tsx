@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 interface Player {
   name: string;
   score: number;
@@ -10,6 +12,12 @@ interface ScoreBoardProps {
 }
 
 export const ScoreBoard = ({ players, currentPlayerIndex }: ScoreBoardProps) => {
+  const activePlayerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    activePlayerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  }, [currentPlayerIndex]);
+
   // Color palette for players
   const playerColors = [
     { bg: "bg-blue-500/20", border: "border-blue-500", dot: "bg-blue-500", text: "text-blue-600" },
@@ -25,13 +33,15 @@ export const ScoreBoard = ({ players, currentPlayerIndex }: ScoreBoardProps) => 
   ];
 
   return (
-    <div className="shrink-0 border-t bg-card/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:p-3">
+    <div className="shrink-0 border-t bg-card/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:p-3" aria-label="Scoreboard">
       <div className="flex items-center justify-start gap-2 overflow-x-auto pb-0.5 sm:justify-center md:gap-6">
         {players.map((player, index) => {
           const color = playerColors[index % playerColors.length];
           return (
             <div
-              key={player.name}
+              key={`${player.name}-${index}`}
+              ref={index === currentPlayerIndex ? activePlayerRef : undefined}
+              aria-current={index === currentPlayerIndex ? "true" : undefined}
               className={`flex shrink-0 items-center gap-2 rounded-lg border-2 px-2 py-1.5 transition-all md:gap-3 md:px-4 md:py-2 ${color.bg} ${color.border} ${
                 index === currentPlayerIndex
                   ? "shadow-lg scale-105"
@@ -45,6 +55,7 @@ export const ScoreBoard = ({ players, currentPlayerIndex }: ScoreBoardProps) => 
               />
               <div className="flex items-baseline gap-1 md:gap-2">
                 <span className="font-semibold text-sm md:text-base truncate max-w-[80px] md:max-w-none">{player.name}</span>
+                {index === currentPlayerIndex && <span className="rounded-full bg-card/75 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-foreground">Turn</span>}
                 <span className="text-xs md:text-sm text-muted-foreground hidden sm:inline">·</span>
                 <span className={`text-base md:text-lg font-bold ${color.text}`}>{player.score}</span>
                 <span className="text-[10px] md:text-xs text-muted-foreground">pts</span>

@@ -163,11 +163,27 @@ All colors MUST be HSL.
     min-height: 100%;
   }
 
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
+
   button,
   a,
   input,
   [role="button"] {
     touch-action: manipulation;
+  }
+}
+
+@layer components {
+  .geo-backdrop {
+    background-color: hsl(var(--map-space));
+    background-image:
+      radial-gradient(circle at 12% 10%, hsl(var(--secondary) / 0.68), transparent 34rem),
+      radial-gradient(circle at 90% 92%, hsl(var(--accent) / 0.58), transparent 32rem),
+      linear-gradient(145deg, hsl(var(--primary)), hsl(var(--map-space)) 78%);
+    background-attachment: fixed;
   }
 }
 

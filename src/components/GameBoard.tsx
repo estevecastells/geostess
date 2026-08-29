@@ -196,35 +196,35 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
       else feedback = "😅 Keep trying!";
     }
     
-    const duration = 4000;
+    const duration = 3000;
     toast.custom(
-      (t) => (
-        <div className="relative bg-primary text-primary-foreground px-6 py-4 rounded-lg shadow-lg min-w-[300px]">
+      () => (
+        <div className="relative w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-white/20 bg-slate-950/90 px-4 py-3 text-white shadow-2xl backdrop-blur">
           {/* Progress bar */}
           <div className="absolute top-0 left-0 right-0 h-1 bg-primary-foreground/20 rounded-t-lg overflow-hidden">
             <div 
               className="h-full bg-primary-foreground"
               style={{
-                animation: 'shrink 4s linear forwards'
+                animation: 'shrink 3s linear forwards'
               }}
             />
           </div>
-          <div className="flex items-center gap-3 mt-1">
-            <div className="text-lg font-bold">{feedback}</div>
+          <div className="mt-1 flex items-center justify-between gap-3">
+            <div className="text-sm font-black sm:text-base">{feedback}</div>
             {gameMode !== "countries" && (
-              <div className="text-sm">
-                {distance.toFixed(0)}km away - +{points} points
+              <div className="shrink-0 text-xs font-bold text-sky-100 sm:text-sm">
+                {distance.toFixed(0)} km · +{points} pts
               </div>
             )}
             {gameMode === "countries" && (
-              <div className="text-sm">
-                +{points} points
+              <div className="shrink-0 text-xs font-bold text-sky-100 sm:text-sm">
+                +{points} pts
               </div>
             )}
           </div>
         </div>
       ),
-      { duration }
+      { duration, position: "top-center" }
     );
   };
 
@@ -288,9 +288,9 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
   };
 
   if (gameOver) {
-    const winner = players.reduce((prev, current) =>
-      prev.score > current.score ? prev : current
-    );
+    const topScore = Math.max(...players.map((player) => player.score));
+    const winners = players.filter((player) => player.score === topScore);
+    const winner = winners[0];
 
     // Update statistics
     import("@/lib/statistics").then(({ updateStatistics }) => {
@@ -306,7 +306,8 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           </h1>
           <div className="space-y-4">
             <p className="text-2xl">
-              🏆 Winner: <span className="font-bold text-primary">{winner.name}</span>
+              {winners.length > 1 ? "🤝 Tie: " : "🏆 Winner: "}
+              <span className="font-bold text-primary">{winners.map((player) => player.name).join(" & ")}</span>
             </p>
             <p className="text-xl text-muted-foreground">
               with {winner.score} points!
@@ -330,7 +331,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
             size="lg"
             className="mt-6 bg-gradient-to-r from-primary to-secondary"
           >
-            Play Again
+            Set up another game
           </Button>
         </div>
       </div>
