@@ -1,5 +1,7 @@
 # GeoStess
 
+![GeoStess — Free Open-Source Geography Game](docs/social-preview.png)
+
 GeoStess is a free geography game built in the open. Play on desktop or mobile, challenge friends on the same device, or create an online room and play from separate devices.
 
 [Play GeoStess](https://geostess-quiz.esteve.chatgpt.site) · [Report a bug or request a feature](https://github.com/estevecastells/geostess/issues)
