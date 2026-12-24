@@ -219,7 +219,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     const duration = 3000;
     toast.custom(
       () => (
-        <div className="relative mt-20 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-white/20 bg-slate-950/90 px-4 py-3 text-white shadow-2xl backdrop-blur sm:mt-24">
+        <div className="relative w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-white/20 bg-slate-950/90 px-4 py-3 text-white shadow-2xl backdrop-blur">
           {/* Progress bar */}
           <div className="absolute top-0 left-0 right-0 h-1 bg-primary-foreground/20 rounded-t-lg overflow-hidden">
             <div 
@@ -244,7 +244,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           </div>
         </div>
       ),
-      { duration, position: "top-center" }
+      { duration, position: "top-center", unstyled: true, style: { marginTop: "6.25rem" } }
     );
   };
 
