@@ -1,0 +1,37 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/workbox-*.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/manifest.webmanifest
+  Cache-Control: public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400
+
+/favicon.ico
+  Cache-Control: public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800
+
+/favicon.png
+  Cache-Control: public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800
+
+/social-preview.png
+  Cache-Control: public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800
+
+/placeholder.svg
+  Cache-Control: public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800
+
+/robots.txt
+  Cache-Control: public, max-age=3600, s-maxage=86400
+
+/
+  Cache-Control: public, max-age=300, s-maxage=3600, stale-while-revalidate=86400
+
+/index.html
+  Cache-Control: public, max-age=300, s-maxage=3600, stale-while-revalidate=86400

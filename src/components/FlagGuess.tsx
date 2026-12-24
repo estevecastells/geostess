@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Country } from "@/data/countries";
+import { isCountryMatch } from "@/lib/scoring";
 
 interface FlagGuessProps {
   country: Country;
@@ -78,28 +79,25 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
   const [showHint, setShowHint] = useState(false);
   const [hasGuessed, setHasGuessed] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
+  const [wasSkipped, setWasSkipped] = useState(false);
 
   const flag = getCountryFlag(country.name);
 
-  const normalizeString = (str: string): string => {
-    return str.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
-  };
-
   const handleSkip = () => {
+    if (hasGuessed) return;
     setIsCorrect(false);
+    setWasSkipped(true);
     setHasGuessed(true);
-    setGuess(country.name); // Show the correct answer
     onGuess(0, false); // 0 points for skipping
   };
 
   const handleSubmit = () => {
     if (!guess.trim() || hasGuessed) return;
 
-    const normalizedGuess = normalizeString(guess);
-    const normalizedAnswer = normalizeString(country.name);
-    const correct = normalizedGuess === normalizedAnswer;
+    const correct = isCountryMatch(guess, country.name);
     
     setIsCorrect(correct);
+    setWasSkipped(false);
     setHasGuessed(true);
 
     // Calculate points based on accuracy and hints used
@@ -115,7 +113,7 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
     onGuess(points, correct);
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       handleSubmit();
     }
@@ -157,7 +155,7 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
                   type="text"
                   value={guess}
                   onChange={(e) => setGuess(e.target.value)}
-                  onKeyPress={handleKeyPress}
+                  onKeyDown={handleKeyDown}
                   placeholder="Type country name..."
                   className="text-lg h-14 text-center"
                   autoFocus
@@ -203,11 +201,11 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
             {hasGuessed && (
               <div className="space-y-4">
                 <div className={`text-6xl ${isCorrect ? 'text-green-500' : 'text-red-500'}`}>
-                  {isCorrect ? '✓' : (guess === country.name ? '⏭️' : '✗')}
+                  {isCorrect ? '✓' : (wasSkipped ? '⏭️' : '✗')}
                 </div>
                 <div className="space-y-2">
-                  <p className={`text-2xl font-bold ${isCorrect ? 'text-green-500' : guess === country.name ? 'text-orange-500' : 'text-red-500'}`}>
-                    {isCorrect ? 'Correct!' : guess === country.name ? 'Skipped' : 'Incorrect!'}
+                  <p className={`text-2xl font-bold ${isCorrect ? 'text-green-500' : wasSkipped ? 'text-orange-500' : 'text-red-500'}`}>
+                    {isCorrect ? 'Correct!' : wasSkipped ? 'Skipped' : 'Incorrect!'}
                   </p>
                   {!isCorrect && (
                     <p className="text-lg">
@@ -217,7 +215,7 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
                   {learningMode && (
                     <div className="bg-muted/50 rounded-lg p-4 mt-4 text-left">
                       <p className="text-sm text-muted-foreground">
-                        <strong>Location:</strong> {country.lat.toFixed(2)}°N, {country.lng.toFixed(2)}°E
+                        <strong>Location:</strong> {Math.abs(country.lat).toFixed(2)}°{country.lat >= 0 ? "N" : "S"}, {Math.abs(country.lng).toFixed(2)}°{country.lng >= 0 ? "E" : "W"}
                       </p>
                     </div>
                   )}

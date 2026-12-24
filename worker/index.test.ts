@@ -214,6 +214,17 @@ describe("multiplayer Worker", () => {
     const authenticated = await request(`/api/rooms/${host.session.code}`, {}, host.session.token);
     expect(authenticated.response.status).toBe(200);
     expect(authenticated.body.room?.code).toBe(host.session.code);
+    const etag = authenticated.response.headers.get("etag");
+    expect(etag).toBeTruthy();
+
+    const notModified = await SELF.fetch(`https://geostess.test/api/rooms/${host.session.code}`, {
+      headers: {
+        "x-player-token": host.session.token,
+        "if-none-match": etag!,
+      },
+    });
+    expect(notModified.status).toBe(304);
+    expect(notModified.headers.get("cache-control")).toBe("no-store");
 
     const missing = await request("/api/rooms/ABC234/join", {
       method: "POST",

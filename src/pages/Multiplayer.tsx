@@ -264,9 +264,13 @@ export default function Multiplayer() {
               variant="outline"
               className="mx-auto gap-2"
               onClick={async () => {
-                await navigator.clipboard.writeText(shareUrl);
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 1800);
+                try {
+                  await navigator.clipboard.writeText(shareUrl);
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 1800);
+                } catch {
+                  setError("Could not copy the link automatically.");
+                }
               }}
             >
               <Copy className="h-4 w-4" /> {copied ? "Link copied" : "Copy invite link"}

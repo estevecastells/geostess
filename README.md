@@ -4,7 +4,7 @@
 
 GeoStess is a free geography game built in the open. Play on desktop or mobile, challenge friends on the same device, or create an online room and play from separate devices.
 
-[Play GeoStess](https://geostess-quiz.esteve.chatgpt.site) · [Report a bug or request a feature](https://github.com/estevecastells/geostess/issues)
+[Play GeoStess](https://geostess.estevecastells.workers.dev) · [Report a bug or request a feature](https://github.com/estevecastells/geostess/issues)
 
 ## Game modes
 
@@ -68,6 +68,8 @@ The database migration is only needed for online room development. All five loca
 | `npm run test:all` | Run coverage checks followed by Worker tests |
 | `npm run db:generate` | Generate a migration after changing the Drizzle schema |
 | `npm run db:migrate:local` | Apply D1 migrations to the local database |
+| `npm run db:migrate:remote` | Apply D1 migrations to the Cloudflare D1 production database |
+| `npm run deploy` | Build and deploy the app and API to Cloudflare Workers |
 
 ## Testing
 
@@ -110,7 +112,7 @@ Use the [issue tracker](https://github.com/estevecastells/geostess/issues) for b
 
 ## License
 
-This repository does not have a license file yet. The source is public, but reuse and redistribution terms have not been defined. An explicit open-source license should be added before others reuse the project outside GitHub's standard viewing and forking permissions.
+MIT. See [LICENSE](LICENSE). Forks, fixes, and contributions are welcome.
 
 ## Credits
 

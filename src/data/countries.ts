@@ -151,7 +151,6 @@ export const countries: Country[] = [
   { name: "Cambodia", lat: 12.5657, lng: 104.9910 },
   { name: "Laos", lat: 19.8563, lng: 102.4955 },
   { name: "Brunei", lat: 4.5353, lng: 114.7277 },
-  { name: "East Timor", lat: -8.8742, lng: 125.7275 },
   
   // Oceania
   { name: "Australia", lat: -25.2744, lng: 133.7751 },

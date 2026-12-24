@@ -17,7 +17,8 @@ export const RankGuess = ({ country, onGuess, learningMode = false }: RankGuessP
   const [score, setScore] = useState<number | null>(null);
 
   const handleSubmit = () => {
-    const guessNum = parseInt(guess);
+    if (submitted) return;
+    const guessNum = parseInt(guess, 10);
     if (isNaN(guessNum) || guessNum <= 0) return;
 
     const actualRank = country.worldRank;

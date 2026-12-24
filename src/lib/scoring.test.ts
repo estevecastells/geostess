@@ -45,8 +45,17 @@ describe("geography scoring", () => {
     expect(calculateCityPoints(-50, 1)).toBe(1000);
   });
 
-  it("awards country points only for a normalized exact match", () => {
+  it("awards country points only for a normalized exact match or known alias", () => {
     expect(calculateCountryPoints("São Tomé and Príncipe", "Sao Tome and Principe")).toBe(1000);
+    expect(calculateCountryPoints("United States of America", "United States")).toBe(1000);
+    expect(calculateCountryPoints("Czechia", "Czech Republic")).toBe(1000);
+    expect(calculateCountryPoints("Côte d'Ivoire", "Ivory Coast")).toBe(1000);
+    expect(calculateCountryPoints("Dem. Rep. Congo", "Democratic Republic of the Congo")).toBe(1000);
+    expect(calculateCountryPoints("Bosnia and Herz.", "Bosnia and Herzegovina")).toBe(1000);
+    expect(calculateCountryPoints("Dominican Rep.", "Dominican Republic")).toBe(1000);
+    expect(calculateCountryPoints("S. Sudan", "South Sudan")).toBe(1000);
+    expect(calculateCountryPoints("Eq. Guinea", "Equatorial Guinea")).toBe(1000);
+    expect(calculateCountryPoints("Macedonia", "North Macedonia")).toBe(1000);
     expect(calculateCountryPoints("Spain", "France")).toBe(0);
     expect(calculateCountryPoints(undefined, "Spain")).toBe(0);
   });

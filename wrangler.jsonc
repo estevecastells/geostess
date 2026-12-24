@@ -1,13 +1,13 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "server",
+  "name": "geostess",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-08-28",
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "geostess-local",
-      "database_id": "00000000-0000-4000-8000-000000000000",
+      "database_name": "geostess-db",
+      "database_id": "a399eedf-af74-414c-b3bb-f805510842ba",
       "migrations_dir": "drizzle"
     }
   ],

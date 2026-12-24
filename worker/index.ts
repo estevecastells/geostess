@@ -82,14 +82,86 @@ class HttpError extends Error {
   }
 }
 
-function json(data: unknown, status = 200) {
+function json(data: unknown, status = 200, extraHeaders?: Record<string, string>) {
   return Response.json(data, {
     status,
     headers: {
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
+      ...extraHeaders,
     },
   });
+}
+
+function cacheControlForPath(pathname: string): string {
+  if (pathname.startsWith("/assets/") || /^\/workbox-[^/]+\.js$/.test(pathname)) {
+    return "public, max-age=31536000, immutable";
+  }
+  if (pathname === "/sw.js") {
+    return "public, max-age=0, must-revalidate";
+  }
+  if (pathname === "/manifest.webmanifest" || pathname === "/robots.txt") {
+    return "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400";
+  }
+  if (/\.(?:ico|png|svg|webp|jpg|jpeg|woff2?)$/i.test(pathname)) {
+    return "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800";
+  }
+  return "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
+}
+
+async function serveAssetWithCache(
+  request: Request,
+  env: Env,
+  ctx?: { waitUntil(promise: Promise<unknown>): void },
+): Promise<Response> {
+  const url = new URL(request.url);
+  const isCacheableMethod = request.method === "GET" || request.method === "HEAD";
+  const cacheControl = cacheControlForPath(url.pathname);
+  const bypassEdgeCache = url.pathname === "/sw.js";
+  const edgeCache =
+    isCacheableMethod && !bypassEdgeCache && typeof caches !== "undefined"
+      ? (caches as unknown as { default?: Cache }).default
+      : undefined;
+  const cacheKey = edgeCache ? new Request(url.toString(), { method: "GET" }) : null;
+
+  if (edgeCache && cacheKey) {
+    const cached = await edgeCache.match(cacheKey);
+    if (cached) {
+      const hitHeaders = new Headers(cached.headers);
+      hitHeaders.set("x-worker-cache", "HIT");
+      return new Response(request.method === "HEAD" ? null : cached.body, {
+        status: cached.status,
+        statusText: cached.statusText,
+        headers: hitHeaders,
+      });
+    }
+  }
+
+  const assetResponse = await env.ASSETS.fetch(request);
+  if (!isCacheableMethod || assetResponse.status !== 200) {
+    return assetResponse;
+  }
+
+  const headers = new Headers(assetResponse.headers);
+  headers.set("cache-control", cacheControl);
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  headers.set("x-frame-options", "DENY");
+  headers.set("x-worker-cache", bypassEdgeCache ? "BYPASS" : "MISS");
+
+  const response = new Response(assetResponse.body, {
+    status: assetResponse.status,
+    statusText: assetResponse.statusText,
+    headers,
+  });
+
+  if (edgeCache && cacheKey && request.method === "GET") {
+    const putPromise = edgeCache.put(cacheKey, response.clone());
+    if (ctx?.waitUntil) ctx.waitUntil(putPromise);
+    else await putPromise;
+  }
+
+  return response;
 }
 
 function apiError(message: string, status = 400) {
@@ -310,7 +382,19 @@ async function getRoom(code: string, request: Request, env: Env) {
     await env.DB.prepare("UPDATE players SET last_seen = ? WHERE id = ?").bind(now, player.id).run();
   }
 
-  return json({ room: await buildRoomState(env.DB, room, player) });
+  const etag = `W/"${room.code}-${room.revision}-${player.id}"`;
+  if (request.headers.get("if-none-match") === etag) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        "cache-control": "no-store",
+        etag,
+        "x-content-type-options": "nosniff",
+      },
+    });
+  }
+
+  return json({ room: await buildRoomState(env.DB, room, player) }, 200, { etag });
 }
 
 async function startRoom(code: string, request: Request, env: Env) {
@@ -483,7 +567,7 @@ async function handleApi(request: Request, env: Env) {
 }
 
 export default {
-  async fetch(request: Request, env: Env) {
+  async fetch(request: Request, env: Env, ctx?: { waitUntil(promise: Promise<unknown>): void }) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
       try {
@@ -493,6 +577,6 @@ export default {
         return apiError(message, error instanceof HttpError ? error.status : 500);
       }
     }
-    return env.ASSETS.fetch(request);
+    return serveAssetWithCache(request, env, ctx);
   },
 };

@@ -60,7 +60,8 @@ describe("PopulationGuess", () => {
     render(<PopulationGuess country={populationCountry} onGuess={onGuess} learningMode />);
 
     expect(screen.getByText(/Learning Mode/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Enter your guess"), "0{enter}");
+    await user.type(screen.getByLabelText("Enter your guess"), "abc0{enter}");
+    expect(screen.getByLabelText("Enter your guess")).toHaveValue("0");
     expect(onGuess).not.toHaveBeenCalled();
   });
 });
@@ -137,7 +138,26 @@ describe("FlagGuess", () => {
 
     await user.type(screen.getByPlaceholderText("Type country name..."), "United States{enter}");
     expect(onGuess).toHaveBeenCalledWith(500, true);
-    expect(screen.getByText(/37.09°N, -95.71°E/)).toBeInTheDocument();
+    expect(screen.getByText(/37.09°N, 95.71°W/)).toBeInTheDocument();
+  });
+
+  it("accepts aliases and unaccented diacritics", async () => {
+    const user = userEvent.setup();
+    const aliasGuess = vi.fn();
+    const first = render(<FlagGuess country={flagCountry} onGuess={aliasGuess} />);
+    await user.type(screen.getByPlaceholderText("Type country name..."), "USA{enter}");
+    expect(aliasGuess).toHaveBeenCalledWith(1000, true);
+
+    first.unmount();
+    const diacriticGuess = vi.fn();
+    render(
+      <FlagGuess
+        country={{ name: "São Tomé and Príncipe", lat: 0.1864, lng: 6.6131 }}
+        onGuess={diacriticGuess}
+      />,
+    );
+    await user.type(screen.getByPlaceholderText("Type country name..."), "Sao Tome and Principe{enter}");
+    expect(diacriticGuess).toHaveBeenCalledWith(1000, true);
   });
 
   it("reports incorrect answers and supports skipping", async () => {

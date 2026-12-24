@@ -17,7 +17,8 @@ export const PopulationGuess = ({ country, onGuess, learningMode = false }: Popu
   const [score, setScore] = useState<number | null>(null);
 
   const handleSubmit = () => {
-    const guessNum = parseInt(guess.replace(/,/g, ""));
+    if (submitted) return;
+    const guessNum = parseInt(guess.replace(/\D/g, ""), 10);
     if (isNaN(guessNum) || guessNum <= 0) return;
 
     const actualPop = country.population2024;
@@ -34,9 +35,9 @@ export const PopulationGuess = ({ country, onGuess, learningMode = false }: Popu
   };
 
   const formatNumber = (val: string) => {
-    const num = val.replace(/,/g, "");
-    if (num === "") return "";
-    return parseInt(num).toLocaleString();
+    const digits = val.replace(/\D/g, "");
+    if (digits === "") return "";
+    return parseInt(digits, 10).toLocaleString();
   };
 
   return (

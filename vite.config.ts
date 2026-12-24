@@ -1,20 +1,17 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { sites } from "@openai/sites-vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "path";
-import { componentTagger } from "lovable-tagger";
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   server: {
     host: "::",
     port: 8080,
   },
   plugins: [
     react(),
-    sites(),
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: null,
@@ -38,6 +35,7 @@ export default defineConfig(({ mode }) => ({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,svg,png,jpg,jpeg,webp,json,csv,txt}"],
+        globIgnores: ["social-preview.png", "_headers"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
@@ -47,11 +45,10 @@ export default defineConfig(({ mode }) => ({
       },
     }),
     cloudflare(),
-    mode === "development" && componentTagger(),
-  ].filter(Boolean),
+  ],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
-}));
+});

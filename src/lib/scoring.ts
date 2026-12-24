@@ -6,6 +6,62 @@ export function normalizeCountryAnswer(value: string) {
     .replace(/[^a-z0-9]/g, "");
 }
 
+const COUNTRY_ALIASES: Record<string, string> = {
+  // Natural Earth / world-atlas abbreviations and common alternate names
+  unitedstatesofamerica: "unitedstates",
+  usa: "unitedstates",
+  us: "unitedstates",
+  dominicanrep: "dominicanrepublic",
+  czechia: "czechrepublic",
+  macedonia: "northmacedonia",
+  bosniaandherz: "bosniaandherzegovina",
+  bosnia: "bosniaandherzegovina",
+  macao: "macau",
+  easttimor: "timorleste",
+  solomonis: "solomonislands",
+  ssudan: "southsudan",
+  wsahara: "westernsahara",
+  cotedivoire: "ivorycoast",
+  gambia: "thegambia",
+  caboverde: "capeverde",
+  demrepcongo: "democraticrepublicofthecongo",
+  drc: "democraticrepublicofthecongo",
+  drcongo: "democraticrepublicofthecongo",
+  congo: "republicofthecongo",
+  centralafricanrep: "centralafricanrepublic",
+  car: "centralafricanrepublic",
+  eqguinea: "equatorialguinea",
+  vatican: "vaticancity",
+  stvinandgren: "saintvincentandthegrenadines",
+  stvincentandthegrenadines: "saintvincentandthegrenadines",
+  antiguaandbarb: "antiguaandbarbuda",
+  stkittsandnevis: "saintkittsandnevis",
+  stlucia: "saintlucia",
+  marshallis: "marshallislands",
+  uk: "unitedkingdom",
+  greatbritain: "unitedkingdom",
+  britain: "unitedkingdom",
+  uae: "unitedarabemirates",
+  swaziland: "eswatini",
+  burma: "myanmar",
+  holland: "netherlands",
+  turkey: "turkey",
+  turkiye: "turkey",
+  ncypru: "cyprus",
+  ncyprus: "cyprus",
+  somaliland: "somalia",
+};
+
+export function canonicalizeCountryName(value: string) {
+  const normalized = normalizeCountryAnswer(value);
+  return COUNTRY_ALIASES[normalized] ?? normalized;
+}
+
+export function isCountryMatch(answer: string | undefined, targetCountryName: string) {
+  if (!answer) return false;
+  return canonicalizeCountryName(answer) === canonicalizeCountryName(targetCountryName);
+}
+
 export function calculateDistance(lat1: number, lng1: number, lat2: number, lng2: number) {
   const earthRadiusKm = 6371;
   const toRad = (degrees: number) => (degrees * Math.PI) / 180;
@@ -32,6 +88,5 @@ export function calculateCityPoints(distance: number, radiusMultiplier = 1) {
 }
 
 export function calculateCountryPoints(clickedCountryId: string | undefined, targetCountryName: string) {
-  if (!clickedCountryId) return 0;
-  return normalizeCountryAnswer(clickedCountryId) === normalizeCountryAnswer(targetCountryName) ? 1000 : 0;
+  return isCountryMatch(clickedCountryId, targetCountryName) ? 1000 : 0;
 }

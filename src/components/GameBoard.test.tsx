@@ -184,6 +184,8 @@ describe("GameBoard flows", () => {
 
     expect(await screen.findByText("with 1000 points!")).toBeInTheDocument();
     expect(screen.getByText(/Winner:/)).toHaveTextContent("Jessie");
+    await waitFor(() => expect(updateStatisticsMock).toHaveBeenCalledTimes(1));
+    expect(updateStatisticsMock).toHaveBeenCalledWith("flags", 1000, 1000);
   });
 
   it("reports a tied game instead of choosing an arbitrary winner", async () => {
