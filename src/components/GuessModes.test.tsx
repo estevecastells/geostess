@@ -182,4 +182,21 @@ describe("FlagGuess", () => {
     expect(skipped).toHaveBeenCalledWith(0, false);
     expect(screen.getByText("Skipped")).toBeInTheDocument();
   });
+
+  it("accepts minor typos and supports 4-choices multiple choice mode", async () => {
+    const user = userEvent.setup();
+    const typoGuess = vi.fn();
+    const first = render(
+      <FlagGuess country={{ name: "Switzerland", lat: 46.8182, lng: 8.2275 }} onGuess={typoGuess} />,
+    );
+    await user.type(screen.getByPlaceholderText("Type country name..."), "Switerland{enter}");
+    expect(typoGuess).toHaveBeenCalledWith(1000, true);
+
+    first.unmount();
+    const choiceGuess = vi.fn();
+    render(<FlagGuess country={flagCountry} onGuess={choiceGuess} />);
+    await user.click(screen.getByRole("button", { name: /4 Choices/ }));
+    await user.click(screen.getByRole("button", { name: "United States" }));
+    expect(choiceGuess).toHaveBeenCalledWith(750, true);
+  });
 });

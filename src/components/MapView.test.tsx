@@ -268,4 +268,26 @@ describe("MapView interactions", () => {
     expect(container.querySelector(".map-route-dash")).toBeNull();
     expect(screen.queryByRole("img", { name: "Andorra map marker" })).not.toBeInTheDocument();
   });
+
+  it("highlights target and clicked country polygons and reports clicked country on miss", () => {
+    render(
+      <MapView
+        onMapClick={vi.fn()}
+        showingResult
+        targetCountryName="Spain"
+        clickedCountryName="France"
+        resultPoints={0}
+        lastGuess={{
+          location: { lat: 40.4168, lng: -3.7038 },
+          guessLat: 46.2276,
+          guessLng: 2.2137,
+          distance: 790,
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId("target-country-highlight")).toHaveAttribute("d");
+    expect(screen.getByTestId("clicked-country-highlight")).toHaveAttribute("d");
+    expect(screen.getByText("You clicked France")).toBeInTheDocument();
+  });
 });

@@ -24,6 +24,7 @@ export interface GameStatistics {
     flags: number;
   };
   perfectScores: number;
+  bestStreak?: number;
   lastPlayed?: string;
 }
 
@@ -55,6 +56,7 @@ const defaultStats: GameStatistics = {
     flags: 0,
   },
   perfectScores: 0,
+  bestStreak: 0,
 };
 
 const createDefaultStats = (): GameStatistics => ({
@@ -113,6 +115,17 @@ export const updateStatistics = (
   stats.lastPlayed = new Date().toISOString();
   
   saveStatistics(stats);
+};
+
+export const recordBestStreak = (streak: number): number => {
+  const stats = getStatistics();
+  const best = Math.max(stats.bestStreak ?? 0, streak);
+  if (best !== (stats.bestStreak ?? 0)) {
+    stats.bestStreak = best;
+    stats.lastPlayed = new Date().toISOString();
+    saveStatistics(stats);
+  }
+  return best;
 };
 
 export const resetStatistics = (): void => {

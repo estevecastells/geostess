@@ -57,9 +57,43 @@ export function canonicalizeCountryName(value: string) {
   return COUNTRY_ALIASES[normalized] ?? normalized;
 }
 
+export function levenshteinDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const curr = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    prev = curr;
+  }
+  return prev[b.length];
+}
+
 export function isCountryMatch(answer: string | undefined, targetCountryName: string) {
   if (!answer) return false;
   return canonicalizeCountryName(answer) === canonicalizeCountryName(targetCountryName);
+}
+
+/**
+ * Allows small typos for typed answers (e.g. Flag Recognition):
+ * - exact / alias match always passes
+ * - 1 edit allowed for canonical names >= 5 chars
+ * - 2 edits allowed for canonical names >= 10 chars
+ */
+export function isFuzzyCountryMatch(answer: string | undefined, targetCountryName: string) {
+  if (!answer) return false;
+  const canonAnswer = canonicalizeCountryName(answer);
+  const canonTarget = canonicalizeCountryName(targetCountryName);
+  if (canonAnswer === canonTarget) return true;
+  if (canonAnswer.length < 4) return false;
+  const maxEdits = canonTarget.length >= 10 ? 2 : canonTarget.length >= 5 ? 1 : 0;
+  if (maxEdits === 0 || Math.abs(canonAnswer.length - canonTarget.length) > maxEdits) return false;
+  return levenshteinDistance(canonAnswer, canonTarget) <= maxEdits;
 }
 
 export function calculateDistance(lat1: number, lng1: number, lat2: number, lng2: number) {

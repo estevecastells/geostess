@@ -7,11 +7,12 @@ import {
   geoPath,
 } from "d3-geo";
 import { feature } from "topojson-client";
-import type { Feature, FeatureCollection, Geometry } from "geojson";
+import type { Feature, FeatureCollection, Geometry, MultiPolygon, Position } from "geojson";
 import world110m from "world-atlas/countries-110m.json";
 import { LocateFixed, Minus, Plus, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { countries as COUNTRY_LOCATIONS } from "@/data/countries";
+import { canonicalizeCountryName } from "@/lib/scoring";
 import {
   clampMapPan,
   createMapProjection,
@@ -19,6 +20,16 @@ import {
   type MapPan,
   type MapSize,
 } from "@/components/map-utils";
+
+export interface MultiGuessMarker {
+  playerId: string;
+  playerName: string;
+  lat: number;
+  lng: number;
+  points: number;
+  distance?: number;
+  color: string;
+}
 
 interface MapViewProps {
   onMapClick: (lat: number, lng: number, clickedCountryId?: string) => void;
@@ -34,6 +45,9 @@ interface MapViewProps {
   showMicrostates?: boolean;
   isExactCountryHit?: boolean;
   resultPoints?: number;
+  targetCountryName?: string;
+  clickedCountryName?: string;
+  multiGuesses?: MultiGuessMarker[];
 }
 
 interface TouchGesture {
@@ -141,6 +155,47 @@ const INDEXED_COUNTRIES: IndexedCountryFeature[] = COUNTRIES.features
   })
   .filter((entry) => entry.name.length > 0);
 
+function isFrenchGuianaRing(ring: Position[]): boolean {
+  if (!ring.length) return false;
+  const [lng, lat] = ring[0];
+  return lng >= -55 && lng <= -51 && lat >= 1.8 && lat <= 6.2;
+}
+
+// Precomputed per-country SVG paths for instant emerald/coral result highlighting (zero cost during pan/zoom).
+const COUNTRY_PATH_MAP: Map<string, string> = (() => {
+  const map = new Map<string, string>();
+  for (const countryFeature of COUNTRIES.features) {
+    const rawName = String(countryFeature.properties?.name ?? "");
+    if (!rawName) continue;
+    if (rawName === "France" && countryFeature.geometry?.type === "MultiPolygon") {
+      const coords = (countryFeature.geometry as MultiPolygon).coordinates;
+      const fgCoords = coords.filter((poly) => isFrenchGuianaRing(poly[0] ?? []));
+      const metroCoords = coords.filter((poly) => !isFrenchGuianaRing(poly[0] ?? []));
+      if (fgCoords.length > 0) {
+        const fgPath = roundPath(PATH_GENERATOR({ type: "MultiPolygon", coordinates: fgCoords }));
+        if (fgPath) map.set(canonicalizeCountryName("French Guiana"), fgPath);
+      }
+      if (metroCoords.length > 0) {
+        const metroPath = roundPath(PATH_GENERATOR({ type: "MultiPolygon", coordinates: metroCoords }));
+        if (metroPath) map.set(canonicalizeCountryName("France"), metroPath);
+      }
+      continue;
+    }
+    const d = roundPath(PATH_GENERATOR(countryFeature));
+    if (d) {
+      const key = canonicalizeCountryName(rawName);
+      const existing = map.get(key);
+      map.set(key, existing ? `${existing} ${d}` : d);
+    }
+  }
+  return map;
+})();
+
+function getCountryPolygonPath(countryName?: string): string | undefined {
+  if (!countryName) return undefined;
+  return COUNTRY_PATH_MAP.get(canonicalizeCountryName(countryName));
+}
+
 function findCountryAtPoint(lng: number, lat: number): string | undefined {
   for (const entry of INDEXED_COUNTRIES) {
     if (lat < entry.minLat - 0.5 || lat > entry.maxLat + 0.5) continue;
@@ -180,10 +235,18 @@ interface StaticMapLayersProps {
   visualId: string;
   strokeZoom: number;
   resultRoute?: string;
+  targetHighlightPath?: string;
+  clickedHighlightPath?: string;
 }
 
 // Memoized geography layers: zero React reconciliation or CPU stroke re-tessellation during pan/zoom gestures.
-const StaticMapLayers = React.memo(({ visualId, strokeZoom, resultRoute }: StaticMapLayersProps) => {
+const StaticMapLayers = React.memo(({
+  visualId,
+  strokeZoom,
+  resultRoute,
+  targetHighlightPath,
+  clickedHighlightPath,
+}: StaticMapLayersProps) => {
   const inv = 1 / Math.max(1, strokeZoom);
   return (
     <>
@@ -211,6 +274,28 @@ const StaticMapLayers = React.memo(({ visualId, strokeZoom, resultRoute }: Stati
         strokeLinejoin="round"
         className="map-land-mass"
       />
+      {clickedHighlightPath && (
+        <path
+          d={clickedHighlightPath}
+          fill="hsl(var(--accent))"
+          fillOpacity={0.36}
+          stroke="hsl(var(--accent))"
+          strokeWidth={1.6 * inv}
+          strokeLinejoin="round"
+          data-testid="clicked-country-highlight"
+        />
+      )}
+      {targetHighlightPath && (
+        <path
+          d={targetHighlightPath}
+          fill="hsl(var(--success))"
+          fillOpacity={0.42}
+          stroke="hsl(var(--success))"
+          strokeWidth={1.8 * inv}
+          strokeLinejoin="round"
+          data-testid="target-country-highlight"
+        />
+      )}
       <path
         d={EQUATOR_PATH}
         fill="none"
@@ -245,6 +330,9 @@ export const MapView: React.FC<MapViewProps> = ({
   showMicrostates = true,
   isExactCountryHit = false,
   resultPoints,
+  targetCountryName,
+  clickedCountryName,
+  multiGuesses,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -253,6 +341,7 @@ export const MapView: React.FC<MapViewProps> = ({
   const microstateRefs = useRef<(SVGGElement | null)[]>([]);
   const targetMarkerRef = useRef<SVGGElement | null>(null);
   const guessMarkerRef = useRef<SVGGElement | null>(null);
+  const multiMarkerRefs = useRef<(SVGGElement | null)[]>([]);
   const svgRectRef = useRef<DOMRect | null>(null);
   const mouseGestureRef = useRef<{
     moved: boolean;
@@ -285,6 +374,10 @@ export const MapView: React.FC<MapViewProps> = ({
     guess: lastGuess ? (BASE_PROJECTION([lastGuess.guessLng, lastGuess.guessLat]) as [number, number] | null) : null,
     target: lastGuess ? (BASE_PROJECTION([lastGuess.location.lng, lastGuess.location.lat]) as [number, number] | null) : null,
   };
+  const multiGuessesBaseRef = useRef<Array<[number, number] | null>>([]);
+  multiGuessesBaseRef.current = (multiGuesses ?? []).map(
+    (g) => BASE_PROJECTION([g.lng, g.lat]) as [number, number] | null,
+  );
 
   const applyViewToDom = useCallback((nextView: MapViewState) => {
     viewRef.current = nextView;
@@ -318,6 +411,15 @@ export const MapView: React.FC<MapViewProps> = ({
       const tx = BASE_TRANSLATE[0] + nextPan.x + nextZoom * (baseTarget[0] - BASE_TRANSLATE[0]);
       const ty = BASE_TRANSLATE[1] + nextPan.y + nextZoom * (baseTarget[1] - BASE_TRANSLATE[1]);
       targetMarkerRef.current.setAttribute("transform", `translate(${tx} ${ty})`);
+    }
+    const multiBase = multiGuessesBaseRef.current;
+    for (let i = 0; i < multiBase.length; i++) {
+      const node = multiMarkerRefs.current[i];
+      const pt = multiBase[i];
+      if (!node || !pt) continue;
+      const mx = BASE_TRANSLATE[0] + nextPan.x + nextZoom * (pt[0] - BASE_TRANSLATE[0]);
+      const my = BASE_TRANSLATE[1] + nextPan.y + nextZoom * (pt[1] - BASE_TRANSLATE[1]);
+      node.setAttribute("transform", `translate(${mx} ${my})`);
     }
     if (zoomLabelRef.current) {
       const pct = Math.round(nextZoom * 100);
@@ -766,6 +868,12 @@ export const MapView: React.FC<MapViewProps> = ({
       }))
     : undefined;
 
+  const targetHighlightPath = showingResult ? getCountryPolygonPath(targetCountryName) : undefined;
+  const clickedHighlightPath =
+    showingResult && !isExactCountryHit && clickedCountryName && clickedCountryName !== targetCountryName
+      ? getCountryPolygonPath(clickedCountryName)
+      : undefined;
+
   const interactionLabel = instruction ?? (isMobile ? "Tap to guess · Pinch to zoom" : "Click to guess · Drag to explore");
 
   return (
@@ -813,6 +921,11 @@ export const MapView: React.FC<MapViewProps> = ({
                   </span>
                 )}
               </div>
+              {clickedCountryName && clickedCountryName !== targetCountryName && (
+                <div className="mt-1 text-[11px] font-semibold text-orange-200">
+                  You clicked {clickedCountryName}
+                </div>
+              )}
             </>
           )}
         </div>
@@ -918,7 +1031,13 @@ export const MapView: React.FC<MapViewProps> = ({
           pointerEvents="none"
           style={{ willChange: "transform" }}
         >
-          <StaticMapLayers visualId={visualId} strokeZoom={settledZoom} resultRoute={resultRoute} />
+          <StaticMapLayers
+            visualId={visualId}
+            strokeZoom={settledZoom}
+            resultRoute={resultRoute}
+            targetHighlightPath={targetHighlightPath}
+            clickedHighlightPath={clickedHighlightPath}
+          />
         </g>
 
         {showMicrostates && (
@@ -954,7 +1073,7 @@ export const MapView: React.FC<MapViewProps> = ({
           </g>
         )}
 
-        {lastGuess && showingResult && guessPoint && targetPoint && (
+        {lastGuess && showingResult && targetPoint && (
           <g pointerEvents="none">
             <g ref={targetMarkerRef} transform={`translate(${targetPoint[0]} ${targetPoint[1]})`}>
               <title>Correct location</title>
@@ -964,12 +1083,47 @@ export const MapView: React.FC<MapViewProps> = ({
               <circle r="2.5" fill="white" />
             </g>
 
-            <g ref={guessMarkerRef} transform={`translate(${guessPoint[0]} ${guessPoint[1]})`}>
-              <title>Your guess</title>
-              <circle r="25" fill="hsl(var(--accent))" opacity={0.13} className="map-guess-pop" />
-              <circle r="12" fill="hsl(var(--accent))" stroke="white" strokeWidth={2.5} />
-              <path d="M -4 -4 L 4 4 M 4 -4 L -4 4" stroke="white" strokeWidth={2} strokeLinecap="round" />
-            </g>
+            {(!multiGuesses || multiGuesses.length === 0) && guessPoint && (
+              <g ref={guessMarkerRef} transform={`translate(${guessPoint[0]} ${guessPoint[1]})`}>
+                <title>Your guess</title>
+                <circle r="25" fill="hsl(var(--accent))" opacity={0.13} className="map-guess-pop" />
+                <circle r="12" fill="hsl(var(--accent))" stroke="white" strokeWidth={2.5} />
+                <path d="M -4 -4 L 4 4 M 4 -4 L -4 4" stroke="white" strokeWidth={2} strokeLinecap="round" />
+              </g>
+            )}
+
+            {multiGuesses && multiGuesses.map((item, idx) => {
+              const projected = projectThroughCamera(BASE_PROJECTION([item.lng, item.lat]) as [number, number] | null);
+              if (!projected) return null;
+              return (
+                <g
+                  key={item.playerId}
+                  ref={(el) => { multiMarkerRefs.current[idx] = el; }}
+                  transform={`translate(${projected[0]} ${projected[1]})`}
+                >
+                  <title>{`${item.playerName}: +${item.points} pts`}</title>
+                  <circle r="9" fill={item.color} stroke="white" strokeWidth={2.2} />
+                  <rect
+                    x={12}
+                    y={-10}
+                    rx={5}
+                    width={Math.min(110, Math.max(46, item.playerName.length * 6.5 + 14))}
+                    height={20}
+                    fill="#020617"
+                    fillOpacity={0.82}
+                  />
+                  <text
+                    x={18}
+                    y={3.5}
+                    fill="white"
+                    fontSize={10}
+                    fontWeight={700}
+                  >
+                    {item.playerName.slice(0, 14)}
+                  </text>
+                </g>
+              );
+            })}
           </g>
         )}
       </svg>

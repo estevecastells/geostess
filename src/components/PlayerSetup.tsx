@@ -5,14 +5,17 @@ import {
   ArrowRight,
   BarChart3,
   Building2,
+  Calendar,
   Check,
   Flag,
+  Flame,
   Gamepad2,
   Globe2,
   GraduationCap,
   MapPinned,
   Radio,
   Sparkles,
+  Timer,
   Trophy,
   Users,
   type LucideIcon,
@@ -25,7 +28,16 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { ThemeAndSoundControls } from "@/components/ThemeAndSoundControls";
 import { GameMode } from "@/data/locations";
+import { REGION_OPTIONS, type RegionId } from "@/data/regions";
+import { getPuzzleNumber, getTodayDateKey, readDailyStorage } from "@/lib/daily";
+
+export interface GameStartOptions {
+  region?: RegionId;
+  streakMode?: boolean;
+  turnSeconds?: number;
+}
 
 interface PlayerSetupProps {
   onStartGame: (
@@ -36,6 +48,7 @@ interface PlayerSetupProps {
     hideCountryName: boolean,
     learningMode: boolean,
     soloPractice?: boolean,
+    options?: GameStartOptions,
   ) => void;
 }
 
@@ -133,11 +146,17 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   const [radiusMultiplier, setRadiusMultiplier] = useState<number>(1);
   const [hideCountryName, setHideCountryName] = useState<boolean>(false);
   const [learningMode, setLearningMode] = useState<boolean>(false);
+  const [region, setRegion] = useState<RegionId>("all");
+  const [turnSeconds, setTurnSeconds] = useState<number>(0);
   const [showSeoContent, setShowSeoContent] = useState<boolean>(false);
   const seoContentRef = useRef<HTMLElement>(null);
   const heroRef = useRef<HTMLElement>(null);
   const parsedRounds = parseInt(totalTurns);
   const roundsValid = Number.isInteger(parsedRounds) && parsedRounds >= 1 && parsedRounds <= 50;
+  const todayKey = getTodayDateKey();
+  const dailyPuzzleNumber = getPuzzleNumber(todayKey);
+  const dailyStorage = readDailyStorage();
+  const todayDone = Boolean(dailyStorage.history[todayKey]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -171,6 +190,10 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
     onStartGame([{ name: "You" }], 10, "countries", 1, false, true, true);
   };
 
+  const handleCountryStreak = () => {
+    onStartGame([{ name: "You" }], 203, "countries", 1, false, false, true, { streakMode: true });
+  };
+
   const handleModeSubmit = () => {
     setStep("turns");
   };
@@ -199,7 +222,14 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
       // Ignore storage quota / private mode failures
     }
 
-    onStartGame(players, turns, gameMode, radiusMultiplier, hideCountryName, learningMode);
+    if (region !== "all" || turnSeconds > 0) {
+      onStartGame(players, turns, gameMode, radiusMultiplier, hideCountryName, learningMode, false, {
+        region,
+        turnSeconds,
+      });
+    } else {
+      onStartGame(players, turns, gameMode, radiusMultiplier, hideCountryName, learningMode);
+    }
   };
 
   const handleToggleSeoContent = () => {
@@ -354,6 +384,28 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
           </div>
         </RadioGroup>
 
+        <div className="mt-4 rounded-2xl border bg-muted/25 p-4">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <span className="text-sm font-black text-foreground">Region filter</span>
+            <span className="text-xs font-semibold text-muted-foreground">Optional</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Region filter">
+            {REGION_OPTIONS.map((opt) => (
+              <Button
+                key={opt.id}
+                type="button"
+                size="sm"
+                variant={region === opt.id ? "secondary" : "outline"}
+                aria-pressed={region === opt.id}
+                onClick={() => setRegion(opt.id)}
+                className="h-8 rounded-full px-3 text-xs font-bold"
+              >
+                {opt.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+
         <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-accent/30 bg-accent/10 p-4">
           <div className="flex min-w-0 gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
@@ -425,6 +477,27 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               </Button>
             ))}
           </div>
+          <div className="rounded-2xl border bg-muted/25 p-3.5">
+            <div className="mb-2 flex items-center justify-center gap-1.5 text-xs font-black uppercase tracking-wide text-muted-foreground">
+              <Timer className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Turn timer (optional)
+            </div>
+            <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Turn timer">
+              {[0, 15, 30, 60].map((sec) => (
+                <Button
+                  key={sec}
+                  type="button"
+                  size="sm"
+                  variant={turnSeconds === sec ? "secondary" : "outline"}
+                  aria-pressed={turnSeconds === sec}
+                  onClick={() => setTurnSeconds(sec)}
+                  className="text-xs font-bold"
+                >
+                  {sec === 0 ? "Off" : `${sec}s`}
+                </Button>
+              ))}
+            </div>
+          </div>
+
           <div id="rounds-help" className={`rounded-2xl border p-4 text-center ${roundsValid ? "bg-primary/5" : "border-destructive/30 bg-destructive/10"}`}>
             {roundsValid ? (
               <>
@@ -454,7 +527,10 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   return (
     <div className="geo-backdrop min-h-[100dvh]">
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        <section ref={heroRef} className="grid min-h-[calc(100dvh-3rem)] items-center gap-8 py-4 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
+        <div className="mb-2 flex justify-end">
+          <ThemeAndSoundControls />
+        </div>
+        <section ref={heroRef} className="grid min-h-[calc(100dvh-5rem)] items-center gap-8 py-2 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
           <div className="text-white">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-black uppercase tracking-[0.16em] backdrop-blur">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" /> Free geography game
@@ -494,6 +570,26 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
             </div>
 
             <div className="space-y-5 p-5 sm:p-6">
+              <Link
+                to="/daily"
+                className="flex items-center justify-between gap-3 rounded-2xl border-2 border-amber-500/35 bg-gradient-to-r from-amber-500/15 via-accent/10 to-primary/10 px-4 py-3 transition-all hover:border-amber-500/60 hover:shadow-md"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow">
+                    <Calendar className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-600 dark:text-amber-400">
+                      Daily #{dailyPuzzleNumber} {dailyStorage.currentStreak > 0 && `· 🔥 ${dailyStorage.currentStreak} streak`}
+                    </p>
+                    <p className="truncate text-sm font-black text-foreground">
+                      {todayDone ? "View today's Daily score" : "Play today's 5-round Daily"}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              </Link>
+
               <div className="rounded-2xl border-2 border-primary/25 bg-gradient-to-br from-primary/10 via-background/80 to-accent/10 p-4 shadow-sm sm:p-5">
                 <div className="flex items-start gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground shadow-md">
@@ -517,6 +613,14 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                   aria-label="Start solo practice: 10-round Countries game in Learning Mode as You"
                 >
                   Start solo practice <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleCountryStreak}
+                  variant="outline"
+                  className="mt-2.5 h-10 w-full gap-2 border-accent/35 text-xs font-black text-accent hover:bg-accent/10"
+                >
+                  <Flame className="h-4 w-4" aria-hidden="true" /> Country Streak (endless survival)
                 </Button>
               </div>
 

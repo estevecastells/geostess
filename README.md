@@ -10,21 +10,22 @@ GeoStess is a free geography game built in the open. Play on desktop or mobile, 
 
 | Mode | What you do | Local play | Online rooms |
 | --- | --- | :---: | :---: |
-| Countries | Find a country on the world map | Yes | Yes |
+| Countries | Find a country on the world map (with polygon highlights & feedback) | Yes | Yes |
 | Cities | Locate a city as accurately as possible | Yes | Yes |
-| Population Guess | Estimate a country's population | Yes | Not yet |
-| Population Rank | Guess a country's population ranking | Yes | Not yet |
-| Flag Recognition | Identify a country from its flag | Yes | Not yet |
+| Population Guess | Estimate a country's population | Yes | Yes |
+| Population Rank | Guess a country's population ranking | Yes | Yes |
+| Flag Recognition | Identify countries from their flags (autocomplete, typo tolerance & 4-choice mode) | Yes | Yes |
 
-Local games support one to ten players sharing a device. Online rooms support up to ten players, with synchronized questions, turns, scores, and final rankings.
+Local games support one to ten players sharing a device. Online rooms support up to ten players in either **simultaneous ("Everyone at once")** or **turn-based** play, with synchronized questions, optional timers, live multi-player pins, and final rankings.
 
 GeoStess also includes:
 
-- a learning mode for practice
-- adjustable difficulty and an expert option for city questions
-- local game statistics
-- responsive controls for phones, tablets, and desktop browsers
-- installable PWA support
+- **GeoStess Daily (`/daily`)** — a shared 5-round daily challenge with streaks, emoji share cards, and global daily averages
+- **Country Streak** — endless survival mode tracking your personal best streak
+- **Continent / region filters** (World, Europe, Americas, Asia, Africa, Oceania) and optional per-turn timers (`15s`, `30s`, `60s`)
+- a learning mode for practice, adjustable difficulty, and an expert option for city questions
+- dark mode toggle, optional Web Audio sound effects, and local game statistics
+- responsive controls for phones, tablets, and desktop browsers with installable PWA offline support
 
 ## Offline play
 

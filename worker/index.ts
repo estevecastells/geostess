@@ -1,5 +1,8 @@
 import { getLocations, type GameMode, type Location } from "../src/data/locations";
-import { calculateCityPoints, calculateCountryPoints, calculateDistance } from "../src/lib/scoring";
+import { countries, type Country } from "../src/data/countries";
+import { populationData, type PopulationData } from "../src/data/population";
+import { filterCountriesByRegion, filterLocationsByRegion, getCountryRegion, type RegionId } from "../src/data/regions";
+import { calculateCityPoints, calculateCountryPoints, calculateDistance, isFuzzyCountryMatch } from "../src/lib/scoring";
 
 interface D1RunResult {
   success: boolean;
@@ -25,12 +28,17 @@ interface Env {
   };
 }
 
+type TurnMode = "turns" | "simultaneous";
+
 interface RoomRow {
   code: string;
   host_player_id: string;
   status: "lobby" | "playing" | "finished";
   phase: "lobby" | "question" | "result" | "finished";
   mode: GameMode;
+  turn_mode: TurnMode;
+  turn_seconds: number;
+  region: RegionId;
   total_rounds: number;
   radius_multiplier: number;
   hide_country_name: number;
@@ -38,6 +46,7 @@ interface RoomRow {
   current_player_index: number;
   question_key: string | null;
   question_json: string | null;
+  question_started_at: number | null;
   result_json: string | null;
   used_question_keys: string;
   revision: number;
@@ -56,23 +65,46 @@ interface PlayerRow {
   created_at: number;
 }
 
-interface StoredQuestion {
-  key: string;
-  mode: "countries" | "cities";
-  name: string;
-  displayName: string;
-  lat: number;
-  lng: number;
+interface RoundGuessRow {
+  id: string;
+  room_code: string;
+  round_number: number;
+  player_id: string;
+  guess_json: string;
+  points: number;
+  distance: number | null;
+  created_at: number;
 }
 
-interface MapGuess {
-  lat: number;
-  lng: number;
-  clickedCountryId?: string;
-}
+type StoredQuestion =
+  | {
+      kind: "map";
+      key: string;
+      mode: "countries" | "cities";
+      name: string;
+      displayName: string;
+      lat: number;
+      lng: number;
+    }
+  | {
+      kind: "flag";
+      key: string;
+      mode: "flags";
+      name: string;
+      lat: number;
+      lng: number;
+    }
+  | {
+      kind: "population" | "rank";
+      key: string;
+      mode: "population" | "rank";
+      country: PopulationData;
+    };
 
 const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const SUPPORTED_MODES = new Set<GameMode>(["countries", "cities"]);
+const SUPPORTED_MODES = new Set<GameMode>(["countries", "cities", "flags", "population", "rank"]);
+const SUPPORTED_REGIONS = new Set<RegionId>(["all", "europe", "americas", "asia", "africa", "oceania"]);
+const SUPPORTED_TURN_MODES = new Set<TurnMode>(["turns", "simultaneous"]);
 const ROOM_LIMIT = 10;
 const MAX_BODY_BYTES = 16_384;
 
@@ -106,7 +138,6 @@ function cacheControlForPath(pathname: string): { header: string; edgeCacheable:
   if (/\.(?:ico|png|svg|webp|jpg|jpeg|woff2?)$/i.test(pathname)) {
     return { header: "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800", edgeCacheable: true };
   }
-  // HTML/SPA entrypoints must revalidate via ETag so new deploys never serve stale chunk URLs.
   return { header: "public, max-age=0, must-revalidate", edgeCacheable: false };
 }
 
@@ -195,6 +226,11 @@ function sanitizeCode(value: string) {
   return code;
 }
 
+function sanitizeDateKey(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new HttpError("Invalid date key.", 400);
+  return value;
+}
+
 function randomRoomCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(6));
   return Array.from(bytes, (byte) => ROOM_CODE_ALPHABET[byte % ROOM_CODE_ALPHABET.length]).join("");
@@ -206,20 +242,46 @@ function clamp(value: unknown, min: number, max: number, fallback: number) {
   return Math.min(max, Math.max(min, number));
 }
 
-function selectQuestion(mode: "countries" | "cities", usedKeys: string[]) {
-  const allQuestions = getLocations(mode);
+function selectQuestion(mode: GameMode, usedKeys: string[], region: RegionId = "all"): { question: StoredQuestion; resetUsed: boolean } {
+  if (mode === "flags") {
+    const all = filterCountriesByRegion(countries, region);
+    const unused = all.filter((c) => !usedKeys.includes(`flags:${c.name}`));
+    const pool = unused.length > 0 ? unused : all;
+    const picked = pool[Math.floor(Math.random() * pool.length)] as Country;
+    return {
+      question: { kind: "flag", key: `flags:${picked.name}`, mode: "flags", name: picked.name, lat: picked.lat, lng: picked.lng },
+      resetUsed: unused.length === 0,
+    };
+  }
+
+  if (mode === "population" || mode === "rank") {
+    const filtered = region === "all" ? populationData : populationData.filter((c) => getCountryRegion(c.country) === region);
+    const all = filtered.length > 0 ? filtered : populationData;
+    const unused = all.filter((c) => !usedKeys.includes(`${mode}:${c.country}`));
+    const pool = unused.length > 0 ? unused : all;
+    const picked = pool[Math.floor(Math.random() * pool.length)] as PopulationData;
+    return {
+      question: { kind: mode, key: `${mode}:${picked.country}`, mode, country: picked },
+      resetUsed: unused.length === 0,
+    };
+  }
+
+  const allQuestions = filterLocationsByRegion(getLocations(mode), region);
   const unused = allQuestions.filter((location) => !usedKeys.includes(`${mode}:${location.displayName}`));
   const pool = unused.length > 0 ? unused : allQuestions;
   const location = pool[Math.floor(Math.random() * pool.length)] as Location;
-  const question: StoredQuestion = {
-    key: `${mode}:${location.displayName}`,
-    mode,
-    name: location.name,
-    displayName: location.displayName,
-    lat: location.lat,
-    lng: location.lng,
+  return {
+    question: {
+      kind: "map",
+      key: `${mode}:${location.displayName}`,
+      mode,
+      name: location.name,
+      displayName: location.displayName,
+      lat: location.lat,
+      lng: location.lng,
+    },
+    resetUsed: unused.length === 0,
   };
-  return { question, resetUsed: unused.length === 0 };
 }
 
 async function loadRoom(db: D1DatabaseBinding, code: string) {
@@ -234,6 +296,14 @@ async function loadPlayers(db: D1DatabaseBinding, code: string) {
   return result.results;
 }
 
+async function loadRoundGuesses(db: D1DatabaseBinding, code: string, roundNumber: number) {
+  const result = await db
+    .prepare("SELECT * FROM round_guesses WHERE room_code = ? AND round_number = ? ORDER BY created_at ASC")
+    .bind(code, roundNumber)
+    .all<RoundGuessRow>();
+  return result.results;
+}
+
 async function authenticatePlayer(db: D1DatabaseBinding, code: string, request: Request) {
   const token = request.headers.get("x-player-token");
   if (!token || token.length > 128) return null;
@@ -245,12 +315,28 @@ async function authenticatePlayer(db: D1DatabaseBinding, code: string, request: 
 
 function publicQuestion(room: RoomRow, question: StoredQuestion | null) {
   if (!question || room.status !== "playing") return null;
+  if (question.kind === "flag") {
+    return {
+      kind: "flag" as const,
+      label: "Identify this flag",
+      instruction: "Type the country name",
+      flagCountry: { name: question.name, lat: question.lat, lng: question.lng },
+    };
+  }
+  if (question.kind === "population" || question.kind === "rank") {
+    return {
+      kind: question.kind,
+      label: question.country.country,
+      instruction: question.kind === "population" ? "Guess the 2024 population" : "Guess the global population rank",
+      populationCountry: question.country,
+    };
+  }
   const label =
     room.mode === "cities" && room.hide_country_name
       ? question.displayName.split(",")[0]
       : question.displayName;
   return {
-    kind: "map",
+    kind: "map" as const,
     label,
     instruction: room.mode === "countries" ? `Find ${label}` : `Locate ${label}`,
   };
@@ -258,15 +344,25 @@ function publicQuestion(room: RoomRow, question: StoredQuestion | null) {
 
 async function buildRoomState(db: D1DatabaseBinding, room: RoomRow, viewer: PlayerRow) {
   const players = await loadPlayers(db, room.code);
-  const currentPlayer = players[room.current_player_index] ?? null;
+  const turnMode: TurnMode = room.turn_mode === "simultaneous" ? "simultaneous" : "turns";
+  const currentPlayer = turnMode === "turns" ? (players[room.current_player_index] ?? null) : null;
   const question = room.question_json ? (JSON.parse(room.question_json) as StoredQuestion) : null;
   const result = room.result_json ? JSON.parse(room.result_json) : null;
+  const roundGuesses =
+    turnMode === "simultaneous" && room.status === "playing"
+      ? await loadRoundGuesses(db, room.code, room.current_round)
+      : [];
+  const answeredPlayerIds = roundGuesses.map((g) => g.player_id);
+  const viewerHasAnswered = answeredPlayerIds.includes(viewer.id);
 
   return {
     code: room.code,
     status: room.status,
     phase: room.phase,
     mode: room.mode,
+    turnMode,
+    turnSeconds: room.turn_seconds ?? 0,
+    region: (room.region ?? "all") as RegionId,
     totalRounds: room.total_rounds,
     radiusMultiplier: room.radius_multiplier,
     hideCountryName: Boolean(room.hide_country_name),
@@ -274,8 +370,10 @@ async function buildRoomState(db: D1DatabaseBinding, room: RoomRow, viewer: Play
     currentPlayerId: currentPlayer?.id ?? null,
     hostPlayerId: room.host_player_id,
     revision: room.revision,
+    questionStartedAt: room.question_started_at ?? null,
     question: publicQuestion(room, question),
     result,
+    answeredPlayerIds,
     players: players.map((player) => ({
       id: player.id,
       name: player.name,
@@ -286,7 +384,8 @@ async function buildRoomState(db: D1DatabaseBinding, room: RoomRow, viewer: Play
     you: {
       id: viewer.id,
       isHost: viewer.id === room.host_player_id,
-      isCurrentPlayer: viewer.id === currentPlayer?.id,
+      isCurrentPlayer: turnMode === "simultaneous" ? (room.phase === "question" && !viewerHasAnswered) : viewer.id === currentPlayer?.id,
+      hasAnswered: viewerHasAnswered,
     },
   };
 }
@@ -297,6 +396,13 @@ async function createRoom(request: Request, env: Env) {
   const mode = typeof body.mode === "string" ? (body.mode as GameMode) : "countries";
   if (!SUPPORTED_MODES.has(mode)) throw new HttpError("This online game mode is not available yet.", 400);
 
+  const turnMode = typeof body.turnMode === "string" && SUPPORTED_TURN_MODES.has(body.turnMode as TurnMode)
+    ? (body.turnMode as TurnMode)
+    : "turns";
+  const region = typeof body.region === "string" && SUPPORTED_REGIONS.has(body.region as RegionId)
+    ? (body.region as RegionId)
+    : "all";
+  const turnSeconds = Math.round(clamp(body.turnSeconds, 0, 120, 0));
   const totalRounds = Math.round(clamp(body.totalRounds, 1, 20, 5));
   const radiusMultiplier = clamp(body.radiusMultiplier, 0.5, 2, 1);
   const hideCountryName = mode === "cities" && Boolean(body.hideCountryName);
@@ -317,12 +423,12 @@ async function createRoom(request: Request, env: Env) {
     env.DB
       .prepare(
         `INSERT INTO rooms (
-          code, host_player_id, status, phase, mode, total_rounds,
-          radius_multiplier, hide_country_name, current_round,
+          code, host_player_id, status, phase, mode, turn_mode, turn_seconds, region,
+          total_rounds, radius_multiplier, hide_country_name, current_round,
           current_player_index, used_question_keys, revision, created_at, updated_at
-        ) VALUES (?, ?, 'lobby', 'lobby', ?, ?, ?, ?, 1, 0, '[]', 1, ?, ?)`,
+        ) VALUES (?, ?, 'lobby', 'lobby', ?, ?, ?, ?, ?, ?, ?, 1, 0, '[]', 1, ?, ?)`,
       )
-      .bind(code, playerId, mode, totalRounds, radiusMultiplier, hideCountryName ? 1 : 0, now, now),
+      .bind(code, playerId, mode, turnMode, turnSeconds, region, totalRounds, radiusMultiplier, hideCountryName ? 1 : 0, now, now),
     env.DB
       .prepare(
         "INSERT INTO players (id, room_code, token, name, seat, score, last_seen, created_at) VALUES (?, ?, ?, ?, 0, 0, ?, ?)",
@@ -409,23 +515,180 @@ async function startRoom(code: string, request: Request, env: Env) {
   const players = await loadPlayers(env.DB, code);
   if (players.length < 1) return apiError("Invite at least one player.", 409);
 
-  const { question } = selectQuestion(room.mode as "countries" | "cities", []);
+  const { question } = selectQuestion(room.mode, [], (room.region ?? "all") as RegionId);
   const now = Date.now();
   await env.DB
     .prepare(
       `UPDATE rooms SET
         status = 'playing', phase = 'question', current_round = 1,
         current_player_index = 0, question_key = ?, question_json = ?,
-        result_json = NULL, used_question_keys = ?, revision = revision + 1,
-        updated_at = ?
+        question_started_at = ?, result_json = NULL, used_question_keys = ?,
+        revision = revision + 1, updated_at = ?
       WHERE code = ? AND status = 'lobby'`,
     )
-    .bind(question.key, JSON.stringify(question), JSON.stringify([question.key]), now, code)
+    .bind(question.key, JSON.stringify(question), now, JSON.stringify([question.key]), now, code)
     .run();
 
   const updatedRoom = await loadRoom(env.DB, code);
   if (!updatedRoom) throw new Error("Could not start the room.");
   return json({ room: await buildRoomState(env.DB, updatedRoom, player) });
+}
+
+function evaluateGuess(room: RoomRow, question: StoredQuestion, body: Record<string, unknown>) {
+  if (question.kind === "map") {
+    const lat = Number(body.lat);
+    const lng = Number(body.lng);
+    const clickedCountryId = typeof body.clickedCountryId === "string" ? body.clickedCountryId.slice(0, 80) : undefined;
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+      throw new HttpError("Choose a valid location on the map.", 400);
+    }
+    const distance = calculateDistance(lat, lng, question.lat, question.lng);
+    const points =
+      room.mode === "countries"
+        ? calculateCountryPoints(clickedCountryId, question.name)
+        : calculateCityPoints(distance, room.radius_multiplier);
+    return {
+      points,
+      distance,
+      guessPayload: { lat, lng, clickedCountryId },
+      answer: question.displayName,
+      targetLat: question.lat,
+      targetLng: question.lng,
+      guessLat: lat,
+      guessLng: lng,
+      clickedCountryId: clickedCountryId ?? null,
+    };
+  }
+
+  if (question.kind === "flag") {
+    const text = typeof body.answer === "string" ? body.answer.slice(0, 80) : "";
+    const usedHint = Boolean(body.usedHint);
+    const choiceMode = body.mode === "choices";
+    const correct = text.trim().length > 0 && isFuzzyCountryMatch(text, question.name);
+    const points = correct ? (choiceMode ? (usedHint ? 400 : 750) : (usedHint ? 500 : 1000)) : 0;
+    return {
+      points,
+      distance: 0,
+      guessPayload: { answer: text, usedHint, mode: choiceMode ? "choices" : "type" },
+      answer: question.name,
+      targetLat: question.lat,
+      targetLng: question.lng,
+      guessLat: question.lat,
+      guessLng: question.lng,
+      clickedCountryId: null,
+      guessText: text || "(skipped)",
+    };
+  }
+
+  if (question.kind === "population") {
+    const guessNum = Number(body.populationGuess);
+    if (!Number.isFinite(guessNum) || guessNum <= 0) {
+      throw new HttpError("Enter a valid population estimate.", 400);
+    }
+    const actual = question.country.population2024;
+    const pctOff = (Math.abs(actual - guessNum) / actual) * 100;
+    const points = Math.round(Math.max(0, 1000 - pctOff * 10));
+    return {
+      points,
+      distance: 0,
+      guessPayload: { populationGuess: guessNum },
+      answer: `${question.country.country}: ${actual.toLocaleString()}`,
+      targetLat: 0,
+      targetLng: 0,
+      guessLat: 0,
+      guessLng: 0,
+      clickedCountryId: null,
+      guessText: guessNum.toLocaleString(),
+    };
+  }
+
+  // rank
+  const guessRank = Math.round(Number(body.rankGuess));
+  if (!Number.isFinite(guessRank) || guessRank < 1 || guessRank > 234) {
+    throw new HttpError("Enter a rank between 1 and 234.", 400);
+  }
+  const actualRank = question.country.worldRank;
+  const points = Math.round(Math.max(0, 1000 - Math.abs(actualRank - guessRank) * 50));
+  return {
+    points,
+    distance: 0,
+    guessPayload: { rankGuess: guessRank },
+    answer: `${question.country.country}: #${actualRank}`,
+    targetLat: 0,
+    targetLng: 0,
+    guessLat: 0,
+    guessLng: 0,
+    clickedCountryId: null,
+    guessText: `#${guessRank}`,
+  };
+}
+
+async function finalizeSimultaneousRound(
+  db: D1DatabaseBinding,
+  room: RoomRow,
+  question: StoredQuestion,
+  players: PlayerRow[],
+) {
+  const guesses = await loadRoundGuesses(db, room.code, room.current_round);
+  const playerMap = new Map(players.map((p) => [p.id, p]));
+  const playerResults = guesses.map((g) => {
+    const p = playerMap.get(g.player_id);
+    const parsed = JSON.parse(g.guess_json) as { lat?: number; lng?: number; clickedCountryId?: string; answer?: string; populationGuess?: number; rankGuess?: number };
+    return {
+      playerId: g.player_id,
+      playerName: p?.name ?? "Player",
+      points: g.points,
+      distance: g.distance ?? 0,
+      guessLat: parsed.lat ?? null,
+      guessLng: parsed.lng ?? null,
+      clickedCountryId: parsed.clickedCountryId ?? null,
+      guessText:
+        parsed.answer !== undefined
+          ? (parsed.answer || "(skipped)")
+          : parsed.populationGuess !== undefined
+            ? parsed.populationGuess.toLocaleString()
+            : parsed.rankGuess !== undefined
+              ? `#${parsed.rankGuess}`
+              : null,
+    };
+  });
+
+  const best = [...playerResults].sort((a, b) => b.points - a.points)[0] ?? null;
+  const targetLat = question.kind === "map" || question.kind === "flag" ? question.lat : 0;
+  const targetLng = question.kind === "map" || question.kind === "flag" ? question.lng : 0;
+  const answer =
+    question.kind === "map"
+      ? question.displayName
+      : question.kind === "flag"
+        ? question.name
+        : question.kind === "population"
+          ? `${question.country.country}: ${question.country.population2024.toLocaleString()}`
+          : `${question.country.country}: #${question.country.worldRank}`;
+
+  const result = {
+    playerId: best?.playerId ?? "",
+    playerName: best?.playerName ?? "Everyone",
+    answer,
+    targetLat,
+    targetLng,
+    guessLat: best?.guessLat ?? targetLat,
+    guessLng: best?.guessLng ?? targetLng,
+    clickedCountryId: best?.clickedCountryId ?? null,
+    distance: best?.distance ?? 0,
+    points: best?.points ?? 0,
+    playerResults,
+  };
+
+  const now = Date.now();
+  const statements: D1PreparedStatement[] = guesses.map((g) =>
+    db.prepare("UPDATE players SET score = score + ? WHERE id = ? AND room_code = ?").bind(g.points, g.player_id, room.code),
+  );
+  statements.push(
+    db
+      .prepare("UPDATE rooms SET phase = 'result', result_json = ?, revision = revision + 1, updated_at = ? WHERE code = ? AND phase = 'question'")
+      .bind(JSON.stringify(result), now, room.code),
+  );
+  await db.batch(statements);
 }
 
 async function submitGuess(code: string, request: Request, env: Env) {
@@ -435,53 +698,71 @@ async function submitGuess(code: string, request: Request, env: Env) {
   const room = await loadRoom(env.DB, code);
   if (!room) return apiError("Room not found.", 404);
   if (room.status !== "playing" || room.phase !== "question") return apiError("This turn is not accepting guesses.", 409);
-
-  const players = await loadPlayers(env.DB, code);
-  const currentPlayer = players[room.current_player_index];
-  if (!currentPlayer || currentPlayer.id !== player.id) return apiError("Wait for your turn.", 403);
   if (!room.question_json) throw new Error("The current question is missing.");
 
+  const players = await loadPlayers(env.DB, code);
+  const question = JSON.parse(room.question_json) as StoredQuestion;
   const body = await readJson(request);
-  const lat = Number(body.lat);
-  const lng = Number(body.lng);
-  const clickedCountryId = typeof body.clickedCountryId === "string" ? body.clickedCountryId.slice(0, 80) : undefined;
-  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
-    return apiError("Choose a valid location on the map.");
+  const turnMode: TurnMode = room.turn_mode === "simultaneous" ? "simultaneous" : "turns";
+
+  if (turnMode === "simultaneous") {
+    const evaluated = evaluateGuess(room, question, body);
+    const now = Date.now();
+    const inserted = await env.DB
+      .prepare(
+        "INSERT INTO round_guesses (id, room_code, round_number, player_id, guess_json, points, distance, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(room_code, round_number, player_id) DO NOTHING RETURNING id",
+      )
+      .bind(crypto.randomUUID(), code, room.current_round, player.id, JSON.stringify(evaluated.guessPayload), evaluated.points, evaluated.distance, now)
+      .first<{ id: string }>();
+    if (!inserted) return apiError("You already answered this round.", 409);
+
+    const guesses = await loadRoundGuesses(env.DB, code, room.current_round);
+    if (guesses.length >= players.length) {
+      await finalizeSimultaneousRound(env.DB, room, question, players);
+    } else {
+      await env.DB
+        .prepare("UPDATE rooms SET revision = revision + 1, updated_at = ? WHERE code = ?")
+        .bind(now, code)
+        .run();
+    }
+
+    const updatedRoom = await loadRoom(env.DB, code);
+    if (!updatedRoom) throw new Error("Could not save the guess.");
+    return json({ room: await buildRoomState(env.DB, updatedRoom, player) });
   }
 
-  const question = JSON.parse(room.question_json) as StoredQuestion;
-  const distance = calculateDistance(lat, lng, question.lat, question.lng);
-  const points =
-    room.mode === "countries"
-      ? calculateCountryPoints(clickedCountryId, question.name)
-      : calculateCityPoints(distance, room.radius_multiplier);
+  // Sequential turns mode
+  const currentPlayer = players[room.current_player_index];
+  if (!currentPlayer || currentPlayer.id !== player.id) return apiError("Wait for your turn.", 403);
+
+  const evaluated = evaluateGuess(room, question, body);
   const turnNumber = (room.current_round - 1) * ROOM_LIMIT + room.current_player_index;
   const answerId = crypto.randomUUID();
   const now = Date.now();
-  const guess: MapGuess = { lat, lng, clickedCountryId };
   const result = {
     playerId: player.id,
     playerName: player.name,
-    answer: question.displayName,
-    targetLat: question.lat,
-    targetLng: question.lng,
-    guessLat: lat,
-    guessLng: lng,
-    clickedCountryId: clickedCountryId ?? null,
-    distance,
-    points,
+    answer: evaluated.answer,
+    targetLat: evaluated.targetLat,
+    targetLng: evaluated.targetLng,
+    guessLat: evaluated.guessLat,
+    guessLng: evaluated.guessLng,
+    clickedCountryId: evaluated.clickedCountryId,
+    guessText: "guessText" in evaluated ? evaluated.guessText : null,
+    distance: evaluated.distance,
+    points: evaluated.points,
   };
 
   const inserted = await env.DB
     .prepare(
       "INSERT INTO answers (id, room_code, turn_number, player_id, guess_json, points, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(room_code, turn_number) DO NOTHING RETURNING id",
     )
-    .bind(answerId, code, turnNumber, player.id, JSON.stringify(guess), points, now)
+    .bind(answerId, code, turnNumber, player.id, JSON.stringify(evaluated.guessPayload), evaluated.points, now)
     .first<{ id: string }>();
   if (!inserted) return apiError("A guess was already submitted for this turn.", 409);
 
   await env.DB.batch([
-    env.DB.prepare("UPDATE players SET score = score + ? WHERE id = ? AND room_code = ?").bind(points, player.id, code),
+    env.DB.prepare("UPDATE players SET score = score + ? WHERE id = ? AND room_code = ?").bind(evaluated.points, player.id, code),
     env.DB
       .prepare(
         "UPDATE rooms SET phase = 'result', result_json = ?, revision = revision + 1, updated_at = ? WHERE code = ? AND phase = 'question'",
@@ -491,6 +772,27 @@ async function submitGuess(code: string, request: Request, env: Env) {
 
   const updatedRoom = await loadRoom(env.DB, code);
   if (!updatedRoom) throw new Error("Could not save the guess.");
+  return json({ room: await buildRoomState(env.DB, updatedRoom, player) });
+}
+
+async function revealRoom(code: string, request: Request, env: Env) {
+  const player = await authenticatePlayer(env.DB, code, request);
+  if (!player) return apiError("Your room session is no longer valid.", 401);
+
+  const room = await loadRoom(env.DB, code);
+  if (!room) return apiError("Room not found.", 404);
+  if (player.id !== room.host_player_id) return apiError("Only the host can reveal the round.", 403);
+  if (room.status !== "playing" || room.phase !== "question" || room.turn_mode !== "simultaneous") {
+    return apiError("This round cannot be revealed right now.", 409);
+  }
+  if (!room.question_json) throw new Error("The current question is missing.");
+
+  const players = await loadPlayers(env.DB, code);
+  const question = JSON.parse(room.question_json) as StoredQuestion;
+  await finalizeSimultaneousRound(env.DB, room, question, players);
+
+  const updatedRoom = await loadRoom(env.DB, code);
+  if (!updatedRoom) throw new Error("Could not reveal the round.");
   return json({ room: await buildRoomState(env.DB, updatedRoom, player) });
 }
 
@@ -504,34 +806,42 @@ async function advanceRoom(code: string, request: Request, env: Env) {
   if (room.status !== "playing" || room.phase !== "result") return apiError("Finish the current turn first.", 409);
 
   const players = await loadPlayers(env.DB, code);
-  let nextPlayerIndex = room.current_player_index + 1;
+  const turnMode: TurnMode = room.turn_mode === "simultaneous" ? "simultaneous" : "turns";
+  let nextPlayerIndex = room.current_player_index;
   let nextRound = room.current_round;
-  if (nextPlayerIndex >= players.length) {
+
+  if (turnMode === "simultaneous") {
     nextPlayerIndex = 0;
     nextRound += 1;
+  } else {
+    nextPlayerIndex = room.current_player_index + 1;
+    if (nextPlayerIndex >= players.length) {
+      nextPlayerIndex = 0;
+      nextRound += 1;
+    }
   }
 
   const now = Date.now();
   if (nextRound > room.total_rounds) {
     await env.DB
       .prepare(
-        "UPDATE rooms SET status = 'finished', phase = 'finished', question_key = NULL, question_json = NULL, result_json = NULL, revision = revision + 1, updated_at = ? WHERE code = ? AND phase = 'result'",
+        "UPDATE rooms SET status = 'finished', phase = 'finished', question_key = NULL, question_json = NULL, question_started_at = NULL, result_json = NULL, revision = revision + 1, updated_at = ? WHERE code = ? AND phase = 'result'",
       )
       .bind(now, code)
       .run();
   } else {
     const usedKeys = JSON.parse(room.used_question_keys || "[]") as string[];
-    const { question, resetUsed } = selectQuestion(room.mode as "countries" | "cities", usedKeys);
+    const { question, resetUsed } = selectQuestion(room.mode, usedKeys, (room.region ?? "all") as RegionId);
     const nextUsedKeys = resetUsed ? [question.key] : [...usedKeys, question.key];
     await env.DB
       .prepare(
         `UPDATE rooms SET
           phase = 'question', current_round = ?, current_player_index = ?,
-          question_key = ?, question_json = ?, result_json = NULL,
+          question_key = ?, question_json = ?, question_started_at = ?, result_json = NULL,
           used_question_keys = ?, revision = revision + 1, updated_at = ?
         WHERE code = ? AND phase = 'result'`,
       )
-      .bind(nextRound, nextPlayerIndex, question.key, JSON.stringify(question), JSON.stringify(nextUsedKeys), now, code)
+      .bind(nextRound, nextPlayerIndex, question.key, JSON.stringify(question), now, JSON.stringify(nextUsedKeys), now, code)
       .run();
   }
 
@@ -540,10 +850,63 @@ async function advanceRoom(code: string, request: Request, env: Env) {
   return json({ room: await buildRoomState(env.DB, updatedRoom, player) });
 }
 
+async function computeDailyStats(db: D1DatabaseBinding, dateKey: string, userScore?: number) {
+  const agg = await db
+    .prepare("SELECT COUNT(*) as plays, COALESCE(AVG(score), 0) as avg_score, COALESCE(MAX(score), 0) as best_score FROM daily_scores WHERE date_key = ?")
+    .bind(dateKey)
+    .first<{ plays: number; avg_score: number; best_score: number }>();
+  const plays = Number(agg?.plays ?? 0);
+  let percentile: number | undefined;
+  if (typeof userScore === "number" && Number.isFinite(userScore) && plays > 0) {
+    const lower = await db
+      .prepare("SELECT COUNT(*) as c FROM daily_scores WHERE date_key = ? AND score < ?")
+      .bind(dateKey, userScore)
+      .first<{ c: number }>();
+    percentile = Math.round((Number(lower?.c ?? 0) / plays) * 100);
+  }
+  return {
+    plays,
+    averageScore: Math.round(Number(agg?.avg_score ?? 0)),
+    bestScore: Number(agg?.best_score ?? 0),
+    ...(percentile !== undefined ? { percentile } : {}),
+  };
+}
+
+async function handleDailyApi(parts: string[], request: Request, env: Env) {
+  if (parts.length !== 4) return apiError("API route not found.", 404);
+  const dateKey = sanitizeDateKey(parts[2]);
+
+  if (parts[3] === "score" && request.method === "POST") {
+    const body = await readJson(request);
+    const score = Math.round(Number(body.score));
+    const maxScore = Math.round(clamp(body.maxScore, 1000, 10000, 5000));
+    if (!Number.isFinite(score) || score < 0 || score > maxScore) {
+      return apiError("Invalid daily score.", 400);
+    }
+    await env.DB
+      .prepare("INSERT INTO daily_scores (id, date_key, score, max_score, created_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(crypto.randomUUID(), dateKey, score, maxScore, Date.now())
+      .run();
+    return json(await computeDailyStats(env.DB, dateKey, score), 201);
+  }
+
+  if (parts[3] === "stats" && request.method === "GET") {
+    const url = new URL(request.url);
+    const scoreParam = url.searchParams.get("score");
+    const score = scoreParam !== null && scoreParam !== "" ? Number(scoreParam) : undefined;
+    return json(await computeDailyStats(env.DB, dateKey, score));
+  }
+
+  return apiError("API route not found.", 404);
+}
+
 async function handleApi(request: Request, env: Env) {
   const url = new URL(request.url);
   const parts = url.pathname.split("/").filter(Boolean);
-  if (parts[0] !== "api" || parts[1] !== "rooms") return apiError("API route not found.", 404);
+  if (parts[0] !== "api") return apiError("API route not found.", 404);
+
+  if (parts[1] === "daily") return handleDailyApi(parts, request, env);
+  if (parts[1] !== "rooms") return apiError("API route not found.", 404);
 
   if (parts.length === 2 && request.method === "POST") return createRoom(request, env);
   if (parts.length < 3) return apiError("API route not found.", 404);
@@ -559,6 +922,8 @@ async function handleApi(request: Request, env: Env) {
       return startRoom(code, request, env);
     case "guess":
       return submitGuess(code, request, env);
+    case "reveal":
+      return revealRoom(code, request, env);
     case "advance":
       return advanceRoom(code, request, env);
     default:

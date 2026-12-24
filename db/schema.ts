@@ -8,6 +8,9 @@ export const rooms = sqliteTable(
     status: text("status").notNull().default("lobby"),
     phase: text("phase").notNull().default("lobby"),
     mode: text("mode").notNull(),
+    turnMode: text("turn_mode").notNull().default("turns"),
+    turnSeconds: integer("turn_seconds").notNull().default(0),
+    region: text("region").notNull().default("all"),
     totalRounds: integer("total_rounds").notNull().default(5),
     radiusMultiplier: real("radius_multiplier").notNull().default(1),
     hideCountryName: integer("hide_country_name", { mode: "boolean" }).notNull().default(false),
@@ -15,6 +18,7 @@ export const rooms = sqliteTable(
     currentPlayerIndex: integer("current_player_index").notNull().default(0),
     questionKey: text("question_key"),
     questionJson: text("question_json"),
+    questionStartedAt: integer("question_started_at"),
     resultJson: text("result_json"),
     usedQuestionKeys: text("used_question_keys").notNull().default("[]"),
     revision: integer("revision").notNull().default(1),
@@ -61,4 +65,34 @@ export const answers = sqliteTable(
     uniqueIndex("idx_answers_room_turn").on(table.roomCode, table.turnNumber),
     index("idx_answers_room_code").on(table.roomCode),
   ],
+);
+
+export const roundGuesses = sqliteTable(
+  "round_guesses",
+  {
+    id: text("id").primaryKey(),
+    roomCode: text("room_code").notNull(),
+    roundNumber: integer("round_number").notNull(),
+    playerId: text("player_id").notNull(),
+    guessJson: text("guess_json").notNull(),
+    points: integer("points").notNull(),
+    distance: real("distance"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("idx_round_guesses_unique").on(table.roomCode, table.roundNumber, table.playerId),
+    index("idx_round_guesses_room_round").on(table.roomCode, table.roundNumber),
+  ],
+);
+
+export const dailyScores = sqliteTable(
+  "daily_scores",
+  {
+    id: text("id").primaryKey(),
+    dateKey: text("date_key").notNull(),
+    score: integer("score").notNull(),
+    maxScore: integer("max_score").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [index("idx_daily_scores_date_key").on(table.dateKey)],
 );

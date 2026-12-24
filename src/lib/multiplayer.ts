@@ -1,3 +1,10 @@
+import type { GameMode } from "@/data/locations";
+import type { Country } from "@/data/countries";
+import type { PopulationData } from "@/data/population";
+import type { RegionId } from "@/data/regions";
+
+export type TurnMode = "turns" | "simultaneous";
+
 export interface MultiplayerSession {
   code: string;
   playerId: string;
@@ -13,9 +20,22 @@ export interface MultiplayerPlayer {
 }
 
 export interface MultiplayerQuestion {
-  kind: "map";
+  kind: "map" | "flag" | "population" | "rank";
   label: string;
   instruction: string;
+  flagCountry?: Country;
+  populationCountry?: PopulationData;
+}
+
+export interface SimultaneousPlayerResult {
+  playerId: string;
+  playerName: string;
+  points: number;
+  distance: number;
+  guessLat: number | null;
+  guessLng: number | null;
+  clickedCountryId: string | null;
+  guessText: string | null;
 }
 
 export interface MultiplayerResult {
@@ -27,15 +47,20 @@ export interface MultiplayerResult {
   guessLat: number;
   guessLng: number;
   clickedCountryId: string | null;
+  guessText?: string | null;
   distance: number;
   points: number;
+  playerResults?: SimultaneousPlayerResult[];
 }
 
 export interface MultiplayerRoom {
   code: string;
   status: "lobby" | "playing" | "finished";
   phase: "lobby" | "question" | "result" | "finished";
-  mode: "countries" | "cities";
+  mode: GameMode;
+  turnMode?: TurnMode;
+  turnSeconds?: number;
+  region?: RegionId;
   totalRounds: number;
   radiusMultiplier: number;
   hideCountryName: boolean;
@@ -43,13 +68,16 @@ export interface MultiplayerRoom {
   currentPlayerId: string | null;
   hostPlayerId: string;
   revision: number;
+  questionStartedAt?: number | null;
   question: MultiplayerQuestion | null;
   result: MultiplayerResult | null;
+  answeredPlayerIds?: string[];
   players: MultiplayerPlayer[];
   you: {
     id: string;
     isHost: boolean;
     isCurrentPlayer: boolean;
+    hasAnswered?: boolean;
   };
 }
 
@@ -84,8 +112,11 @@ async function request<T>(path: string, init: RequestInit = {}, token?: string):
 
 export function createMultiplayerRoom(input: {
   name: string;
-  mode: "countries" | "cities";
+  mode: GameMode;
   totalRounds: number;
+  turnMode?: TurnMode;
+  turnSeconds?: number;
+  region?: RegionId;
 }) {
   return request<SessionResponse>("/api/rooms", {
     method: "POST",
@@ -132,11 +163,28 @@ export function startMultiplayerRoom(session: MultiplayerSession) {
 
 export function submitMultiplayerGuess(
   session: MultiplayerSession,
-  guess: { lat: number; lng: number; clickedCountryId?: string },
+  guess: {
+    lat?: number;
+    lng?: number;
+    clickedCountryId?: string;
+    answer?: string;
+    usedHint?: boolean;
+    mode?: "type" | "choices";
+    populationGuess?: number;
+    rankGuess?: number;
+  },
 ) {
   return request<RoomResponse>(
     `/api/rooms/${encodeURIComponent(session.code)}/guess`,
     { method: "POST", body: JSON.stringify(guess) },
+    session.token,
+  );
+}
+
+export function revealMultiplayerRoom(session: MultiplayerSession) {
+  return request<RoomResponse>(
+    `/api/rooms/${encodeURIComponent(session.code)}/reveal`,
+    { method: "POST" },
     session.token,
   );
 }

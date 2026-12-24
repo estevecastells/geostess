@@ -2,13 +2,16 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getStatistics, resetStatistics, GameStatistics } from "@/lib/statistics";
-import { Trophy, Target, TrendingUp, Award, RotateCcw, Home, Play } from "lucide-react";
+import { Trophy, Target, TrendingUp, Award, RotateCcw, Home, Play, Flame, Calendar } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { ThemeAndSoundControls } from "@/components/ThemeAndSoundControls";
+import { readDailyStorage } from "@/lib/daily";
 
 const Statistics = () => {
   const [stats, setStats] = useState<GameStatistics>(getStatistics);
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const dailyStorage = readDailyStorage();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -44,14 +47,17 @@ const Statistics = () => {
             </h1>
             <p className="mt-1 text-sm text-white/80 sm:text-base">Track your local geography mastery across all five modes</p>
           </div>
-          <Button
-            onClick={() => navigate("/")}
-            variant="secondary"
-            className="gap-2 font-bold shadow-md"
-          >
-            <Home className="h-4 w-4" aria-hidden="true" />
-            Home
-          </Button>
+          <div className="flex items-center gap-2">
+            <ThemeAndSoundControls />
+            <Button
+              onClick={() => navigate("/")}
+              variant="secondary"
+              className="gap-2 font-bold shadow-md"
+            >
+              <Home className="h-4 w-4" aria-hidden="true" />
+              Home
+            </Button>
+          </div>
         </div>
 
         {stats.gamesPlayed === 0 && (
@@ -118,6 +124,32 @@ const Statistics = () => {
             </CardHeader>
             <CardContent>
               <p className="text-2xl font-black tabular-nums text-primary sm:text-3xl">{stats.perfectScores.toLocaleString()}</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Streak Highlights */}
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4">
+          <Card className="bg-card/95 backdrop-blur">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm">
+                <Flame className="h-4 w-4 text-accent" aria-hidden="true" />
+                Best Country Streak
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-black tabular-nums text-accent sm:text-3xl">{(stats.bestStreak ?? 0).toLocaleString()}</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-card/95 backdrop-blur">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm">
+                <Calendar className="h-4 w-4 text-amber-500" aria-hidden="true" />
+                Daily Best Streak
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-black tabular-nums text-amber-600 dark:text-amber-400 sm:text-3xl">{dailyStorage.bestStreak.toLocaleString()}</p>
             </CardContent>
           </Card>
         </div>

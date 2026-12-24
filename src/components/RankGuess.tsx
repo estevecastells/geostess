@@ -8,10 +8,11 @@ import { PopulationData, formatPopulation } from "@/data/population";
 interface RankGuessProps {
   country: PopulationData;
   onGuess: (score: number) => void;
+  onSubmitValue?: (rank: number) => void;
   learningMode?: boolean;
 }
 
-export const RankGuess = ({ country, onGuess, learningMode = false }: RankGuessProps) => {
+export const RankGuess = ({ country, onGuess, onSubmitValue, learningMode = false }: RankGuessProps) => {
   const [guess, setGuess] = useState<string>("");
   const [submitted, setSubmitted] = useState(false);
   const [submittedRank, setSubmittedRank] = useState<number | null>(null);
@@ -34,6 +35,7 @@ export const RankGuess = ({ country, onGuess, learningMode = false }: RankGuessP
     setSubmittedRank(parsedRank);
     setScore(calculatedScore);
     setSubmitted(true);
+    onSubmitValue?.(parsedRank);
     onGuess(calculatedScore);
   };
 

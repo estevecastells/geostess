@@ -88,7 +88,7 @@ describe("multiplayer Worker", () => {
   it("validates room creation input", async () => {
     const unsupported = await request("/api/rooms", {
       method: "POST",
-      body: JSON.stringify({ name: "Player", mode: "flags", totalRounds: 5 }),
+      body: JSON.stringify({ name: "Player", mode: "capitals-invalid", totalRounds: 5 }),
     });
     expect(unsupported.response.status).toBe(400);
     expect(unsupported.body.error).toBe("This online game mode is not available yet.");
@@ -250,5 +250,56 @@ describe("multiplayer Worker", () => {
     });
     expect(full.response.status).toBe(409);
     expect(full.body.error).toBe("This room is full.");
+  });
+
+  it("supports simultaneous multiplayer rooms and all 5 online modes", async () => {
+    const host = await createRoom({ mode: "flags", turnMode: "simultaneous", totalRounds: 1, region: "europe" });
+    const guest = await joinRoom(host.session.code, "Guest");
+
+    const started = await request(`/api/rooms/${host.session.code}/start`, { method: "POST" }, host.session.token);
+    expect(started.response.status).toBe(200);
+    expect(started.body.room).toMatchObject({ status: "playing", phase: "question", mode: "flags" });
+    const answerName = (started.body.room?.question as unknown as { flagCountry?: { name: string } })?.flagCountry?.name;
+    expect(answerName).toBeTruthy();
+
+    // Host submits first -> phase stays question until guest answers
+    const hostGuess = await request(
+      `/api/rooms/${host.session.code}/guess`,
+      { method: "POST", body: JSON.stringify({ answer: answerName }) },
+      host.session.token,
+    );
+    expect(hostGuess.response.status).toBe(200);
+    expect(hostGuess.body.room?.phase).toBe("question");
+
+    // Guest submits -> auto-reveals simultaneous round and awards points to both
+    const guestGuess = await request(
+      `/api/rooms/${host.session.code}/guess`,
+      { method: "POST", body: JSON.stringify({ answer: "Wrongland" }) },
+      guest.session.token,
+    );
+    expect(guestGuess.response.status).toBe(200);
+    expect(guestGuess.body.room?.phase).toBe("result");
+    expect(guestGuess.body.room?.players[0].score).toBe(1000);
+    expect(guestGuess.body.room?.players[1].score).toBe(0);
+  });
+
+  it("records and aggregates global daily challenge scores", async () => {
+    const first = await request("/api/daily/2026-12-24/score", {
+      method: "POST",
+      body: JSON.stringify({ score: 3000, maxScore: 5000 }),
+    });
+    expect(first.response.status).toBe(201);
+    expect(first.body).toMatchObject({ plays: 1, averageScore: 3000, bestScore: 3000, percentile: 0 });
+
+    const second = await request("/api/daily/2026-12-24/score", {
+      method: "POST",
+      body: JSON.stringify({ score: 4500, maxScore: 5000 }),
+    });
+    expect(second.response.status).toBe(201);
+    expect(second.body).toMatchObject({ plays: 2, averageScore: 3750, bestScore: 4500, percentile: 50 });
+
+    const stats = await request("/api/daily/2026-12-24/stats?score=4500");
+    expect(stats.response.status).toBe(200);
+    expect(stats.body).toMatchObject({ plays: 2, bestScore: 4500, percentile: 50 });
   });
 });

@@ -8,6 +8,7 @@ import { OfflineStatus } from "./components/OfflineStatus";
 
 const Statistics = lazy(() => import("./pages/Statistics"));
 const Multiplayer = lazy(() => import("./pages/Multiplayer"));
+const Daily = lazy(() => import("./pages/Daily"));
 const CountriesQuiz = lazy(() => import("./pages/CountriesQuiz"));
 const CitiesQuiz = lazy(() => import("./pages/CitiesQuiz"));
 const PopulationQuiz = lazy(() => import("./pages/PopulationQuiz"));
@@ -28,6 +29,7 @@ const App = () => (
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<Index />} />
+          <Route path="/daily" element={<Daily />} />
           <Route path="/statistics" element={<Statistics />} />
           <Route path="/multiplayer" element={<Multiplayer />} />
           <Route path="/countries-quiz" element={<CountriesQuiz />} />

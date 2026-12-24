@@ -8,10 +8,11 @@ import { PopulationData, formatPopulation } from "@/data/population";
 interface PopulationGuessProps {
   country: PopulationData;
   onGuess: (guess: number) => void;
+  onSubmitValue?: (value: number) => void;
   learningMode?: boolean;
 }
 
-export const PopulationGuess = ({ country, onGuess, learningMode = false }: PopulationGuessProps) => {
+export const PopulationGuess = ({ country, onGuess, onSubmitValue, learningMode = false }: PopulationGuessProps) => {
   const [guess, setGuess] = useState<string>("");
   const [submitted, setSubmitted] = useState(false);
   const [submittedValue, setSubmittedValue] = useState<number | null>(null);
@@ -34,6 +35,7 @@ export const PopulationGuess = ({ country, onGuess, learningMode = false }: Popu
     setSubmittedValue(parsedGuess);
     setScore(calculatedScore);
     setSubmitted(true);
+    onSubmitValue?.(parsedGuess);
     onGuess(calculatedScore);
   };
 
