@@ -372,6 +372,7 @@ export default function Multiplayer() {
           lastGuess={resultGuess}
           showingResult={room.phase === "result"}
           disabled={!room.you.isCurrentPlayer || pendingAction !== null}
+          showMicrostates={room.mode === "countries"}
           instruction={room.you.isCurrentPlayer ? undefined : waitingText}
         />
         {pendingAction === "guess" && <div className="absolute inset-0 z-40 flex items-center justify-center bg-map-bg/30"><Loader2 className="h-9 w-9 animate-spin text-white" /></div>}

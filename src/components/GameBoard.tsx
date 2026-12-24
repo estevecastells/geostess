@@ -485,6 +485,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           onMapClick={handleMapClick}
           lastGuess={lastGuess}
           showingResult={isShowingResult}
+          showMicrostates={gameMode === "countries"}
           instruction={learningMode ? "Place your guess · the answer appears after" : undefined}
         />
         

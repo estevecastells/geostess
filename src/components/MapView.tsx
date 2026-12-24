@@ -31,6 +31,7 @@ interface MapViewProps {
   showingResult: boolean;
   disabled?: boolean;
   instruction?: string;
+  showMicrostates?: boolean;
 }
 
 interface TouchGesture {
@@ -72,7 +73,6 @@ const MICROSTATE_NAMES = new Set([
   "Cape Verde",
   "Comoros",
   "Dominica",
-  "French Guiana",
   "Grenada",
   "Hong Kong",
   "Kiribati",
@@ -240,6 +240,7 @@ export const MapView: React.FC<MapViewProps> = ({
   showingResult,
   disabled = false,
   instruction,
+  showMicrostates = true,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -553,17 +554,19 @@ export const MapView: React.FC<MapViewProps> = ({
     while (lng < -180) lng += 360;
 
     const microstateHitRadius = (9 * MAP_SIZE.width) / Math.max(1, rect.width);
-    const nearestMicrostate = MICROSTATE_POINTS.reduce<{
-      distance: number;
-      name: string;
-    } | null>((nearest, country) => {
-      const cameraX = BASE_TRANSLATE[0] + activeView.pan.x + activeView.zoom * (country.x - BASE_TRANSLATE[0]);
-      const cameraY = BASE_TRANSLATE[1] + activeView.pan.y + activeView.zoom * (country.y - BASE_TRANSLATE[1]);
-      const distance = Math.hypot(point.x - cameraX, point.y - cameraY);
-      return distance <= microstateHitRadius && (!nearest || distance < nearest.distance)
-        ? { distance, name: country.name }
-        : nearest;
-    }, null);
+    const nearestMicrostate = showMicrostates
+      ? MICROSTATE_POINTS.reduce<{
+          distance: number;
+          name: string;
+        } | null>((nearest, country) => {
+          const cameraX = BASE_TRANSLATE[0] + activeView.pan.x + activeView.zoom * (country.x - BASE_TRANSLATE[0]);
+          const cameraY = BASE_TRANSLATE[1] + activeView.pan.y + activeView.zoom * (country.y - BASE_TRANSLATE[1]);
+          const distance = Math.hypot(point.x - cameraX, point.y - cameraY);
+          return distance <= microstateHitRadius && (!nearest || distance < nearest.distance)
+            ? { distance, name: country.name }
+            : nearest;
+        }, null)
+      : null;
 
     const clickedCountryId = nearestMicrostate?.name ?? findCountryAtPoint(lng, lat);
     onMapClick(lat, lng, clickedCountryId);
@@ -740,7 +743,7 @@ export const MapView: React.FC<MapViewProps> = ({
   };
 
   const cameraTransform = buildCameraTransform(activeRenderView);
-  const microstateMarkerRadius = isMobile ? 6.5 : 3.75;
+  const microstateMarkerRadius = isMobile ? 4.2 : 2.35;
   const guessPoint = lastGuess
     ? projectThroughCamera(BASE_PROJECTION([lastGuess.guessLng, lastGuess.guessLat]) as [number, number] | null)
     : null;
@@ -886,36 +889,38 @@ export const MapView: React.FC<MapViewProps> = ({
           <StaticMapLayers visualId={visualId} strokeZoom={settledZoom} resultRoute={resultRoute} />
         </g>
 
-        <g pointerEvents="none">
-          {MICROSTATE_POINTS.map((country, index) => {
-            const x = BASE_TRANSLATE[0] + pan.x + zoom * (country.x - BASE_TRANSLATE[0]);
-            const y = BASE_TRANSLATE[1] + pan.y + zoom * (country.y - BASE_TRANSLATE[1]);
-            const offscreen = x < -20 || x > MAP_SIZE.width + 20 || y < -20 || y > MAP_SIZE.height + 20;
-            return (
-              <g
-                key={country.name}
-                ref={(el) => { microstateRefs.current[index] = el; }}
-                transform={`translate(${x} ${y})`}
-                style={offscreen ? { display: "none" } : undefined}
-                role="img"
-                aria-label={`${country.name} map marker`}
-              >
-                <circle
-                  r={microstateMarkerRadius * 2.4}
-                  fill="hsl(var(--map-glow))"
-                  opacity={0.12}
-                />
-                <circle
-                  r={microstateMarkerRadius}
-                  fill="hsl(var(--map-glow))"
-                  stroke="white"
-                  strokeWidth={1.2}
-                  opacity={0.95}
-                />
-              </g>
-            );
-          })}
-        </g>
+        {showMicrostates && (
+          <g pointerEvents="none">
+            {MICROSTATE_POINTS.map((country, index) => {
+              const x = BASE_TRANSLATE[0] + pan.x + zoom * (country.x - BASE_TRANSLATE[0]);
+              const y = BASE_TRANSLATE[1] + pan.y + zoom * (country.y - BASE_TRANSLATE[1]);
+              const offscreen = x < -20 || x > MAP_SIZE.width + 20 || y < -20 || y > MAP_SIZE.height + 20;
+              return (
+                <g
+                  key={country.name}
+                  ref={(el) => { microstateRefs.current[index] = el; }}
+                  transform={`translate(${x} ${y})`}
+                  style={offscreen ? { display: "none" } : undefined}
+                  role="img"
+                  aria-label={`${country.name} map marker`}
+                >
+                  <circle
+                    r={microstateMarkerRadius + 0.9}
+                    fill="#020617"
+                    opacity={0.18}
+                  />
+                  <circle
+                    r={microstateMarkerRadius}
+                    fill="hsl(var(--map-land-start))"
+                    stroke="hsl(var(--map-border))"
+                    strokeWidth={0.85}
+                    opacity={0.96}
+                  />
+                </g>
+              );
+            })}
+          </g>
+        )}
 
         {lastGuess && showingResult && guessPoint && targetPoint && (
           <g pointerEvents="none">
