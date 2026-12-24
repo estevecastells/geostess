@@ -80,6 +80,7 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
   const [hasGuessed, setHasGuessed] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [wasSkipped, setWasSkipped] = useState(false);
+  const [earnedPoints, setEarnedPoints] = useState(0);
 
   const flag = getCountryFlag(country.name);
 
@@ -87,6 +88,7 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
     if (hasGuessed) return;
     setIsCorrect(false);
     setWasSkipped(true);
+    setEarnedPoints(0);
     setHasGuessed(true);
     onGuess(0, false); // 0 points for skipping
   };
@@ -110,6 +112,7 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
       }
     }
 
+    setEarnedPoints(points);
     onGuess(points, correct);
   };
 
@@ -153,6 +156,7 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
               <div className="space-y-4">
                 <Input
                   type="text"
+                  aria-label="Country name"
                   value={guess}
                   onChange={(e) => setGuess(e.target.value)}
                   onKeyDown={handleKeyDown}
@@ -206,6 +210,9 @@ export const FlagGuess = ({ country, onGuess, learningMode = false }: FlagGuessP
                 <div className="space-y-2">
                   <p className={`text-2xl font-bold ${isCorrect ? 'text-green-500' : wasSkipped ? 'text-orange-500' : 'text-red-500'}`}>
                     {isCorrect ? 'Correct!' : wasSkipped ? 'Skipped' : 'Incorrect!'}
+                  </p>
+                  <p className="inline-flex rounded-full bg-primary/10 px-3 py-1 text-sm font-bold text-primary tabular-nums">
+                    +{earnedPoints.toLocaleString()} pts
                   </p>
                   {!isCorrect && (
                     <p className="text-lg">

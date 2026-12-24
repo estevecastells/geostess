@@ -14,21 +14,24 @@ interface RankGuessProps {
 export const RankGuess = ({ country, onGuess, learningMode = false }: RankGuessProps) => {
   const [guess, setGuess] = useState<string>("");
   const [submitted, setSubmitted] = useState(false);
+  const [submittedRank, setSubmittedRank] = useState<number | null>(null);
   const [score, setScore] = useState<number | null>(null);
 
+  const parsedRank = parseInt(guess, 10);
+  const isValidRank = Number.isInteger(parsedRank) && parsedRank >= 1 && parsedRank <= 234;
+
   const handleSubmit = () => {
-    if (submitted) return;
-    const guessNum = parseInt(guess, 10);
-    if (isNaN(guessNum) || guessNum <= 0) return;
+    if (submitted || !isValidRank) return;
 
     const actualRank = country.worldRank;
-    const difference = Math.abs(actualRank - guessNum);
+    const difference = Math.abs(actualRank - parsedRank);
     
     // Score from 0-1000, higher is better
     // Perfect guess = 1000, off by 1 = ~950, off by 10 = ~500, etc.
     let calculatedScore = Math.max(0, 1000 - (difference * 50));
     calculatedScore = Math.round(calculatedScore);
     
+    setSubmittedRank(parsedRank);
     setScore(calculatedScore);
     setSubmitted(true);
     onGuess(calculatedScore);
@@ -91,6 +94,8 @@ export const RankGuess = ({ country, onGuess, learningMode = false }: RankGuessP
                   <Input
                     id="rank-guess"
                     type="number"
+                    inputMode="numeric"
+                    autoFocus
                     min="1"
                     max="234"
                     value={guess}
@@ -100,14 +105,14 @@ export const RankGuess = ({ country, onGuess, learningMode = false }: RankGuessP
                     onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
                   />
                 </div>
-                <p className="text-xs text-muted-foreground text-center">
-                  1 = highest population, 234 = lowest population
+                <p className={`text-xs text-center ${guess && !isValidRank ? "font-semibold text-destructive" : "text-muted-foreground"}`}>
+                  {guess && !isValidRank ? "Enter a rank between 1 and 234" : "1 = highest population, 234 = lowest population"}
                 </p>
               </div>
 
               <Button
                 onClick={handleSubmit}
-                disabled={!guess}
+                disabled={!isValidRank}
                 className="w-full h-12 md:h-14 text-base md:text-lg font-semibold bg-gradient-to-r from-primary to-secondary hover:opacity-90"
               >
                 Submit Guess
@@ -131,10 +136,10 @@ export const RankGuess = ({ country, onGuess, learningMode = false }: RankGuessP
                 <div className="bg-gradient-to-r from-secondary/20 to-accent/20 rounded-lg p-4 md:p-6 text-center border-2 border-secondary/30">
                   <p className="text-xs md:text-sm text-muted-foreground mb-2">Your Guess</p>
                   <p className="text-3xl md:text-5xl font-bold text-foreground">
-                    #{guess}
+                    #{submittedRank ?? guess}
                   </p>
                   <p className="text-xs md:text-sm text-muted-foreground mt-2">
-                    Off by {Math.abs(country.worldRank - parseInt(guess))} {Math.abs(country.worldRank - parseInt(guess)) === 1 ? 'position' : 'positions'}
+                    Off by {Math.abs(country.worldRank - (submittedRank ?? 0))} {Math.abs(country.worldRank - (submittedRank ?? 0)) === 1 ? 'position' : 'positions'}
                   </p>
                 </div>
 

@@ -244,4 +244,28 @@ describe("MapView interactions", () => {
     fireEvent.touchEnd(map, { touches: [], changedTouches: [] });
     expect(onMapClick).not.toHaveBeenCalled();
   });
+
+  it("shows a clean green badge without miss route on an exact country hit and hides microstates when disabled", () => {
+    const { container } = render(
+      <MapView
+        onMapClick={vi.fn()}
+        showingResult
+        showMicrostates={false}
+        isExactCountryHit
+        resultPoints={1000}
+        lastGuess={{
+          location: { lat: 40.4168, lng: -3.7038 },
+          guessLat: 41.3874,
+          guessLng: 2.1686,
+          distance: 505,
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Correct country")).toBeInTheDocument();
+    expect(screen.getByText("+1,000 pts")).toBeInTheDocument();
+    expect(screen.queryByText("505 km")).not.toBeInTheDocument();
+    expect(container.querySelector(".map-route-dash")).toBeNull();
+    expect(screen.queryByRole("img", { name: "Andorra map marker" })).not.toBeInTheDocument();
+  });
 });

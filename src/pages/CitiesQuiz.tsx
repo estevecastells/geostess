@@ -24,7 +24,7 @@ export default function CitiesQuiz() {
               Locate major cities from around the world on an interactive map
             </p>
             <Button
-              onClick={() => navigate("/")}
+              onClick={() => navigate("/?mode=cities")}
               size="lg"
               className="h-16 px-12 text-xl font-bold bg-white text-primary hover:bg-white/90 shadow-[var(--shadow-game)]"
             >
@@ -112,7 +112,7 @@ export default function CitiesQuiz() {
                 Challenge yourself with cities from every corner of the globe!
               </p>
               <Button
-                onClick={() => navigate("/")}
+                onClick={() => navigate("/?mode=cities")}
                 size="lg"
                 className="h-14 px-10 text-lg font-bold bg-gradient-to-r from-primary to-secondary"
               >

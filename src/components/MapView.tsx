@@ -32,6 +32,8 @@ interface MapViewProps {
   disabled?: boolean;
   instruction?: string;
   showMicrostates?: boolean;
+  isExactCountryHit?: boolean;
+  resultPoints?: number;
 }
 
 interface TouchGesture {
@@ -241,6 +243,8 @@ export const MapView: React.FC<MapViewProps> = ({
   disabled = false,
   instruction,
   showMicrostates = true,
+  isExactCountryHit = false,
+  resultPoints,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -288,17 +292,19 @@ export const MapView: React.FC<MapViewProps> = ({
       cameraRef.current.setAttribute("transform", buildCameraTransform(nextView));
     }
     const { pan: nextPan, zoom: nextZoom } = nextView;
-    for (let i = 0; i < MICROSTATE_POINTS.length; i++) {
-      const node = microstateRefs.current[i];
-      if (!node) continue;
-      const country = MICROSTATE_POINTS[i];
-      const x = BASE_TRANSLATE[0] + nextPan.x + nextZoom * (country.x - BASE_TRANSLATE[0]);
-      const y = BASE_TRANSLATE[1] + nextPan.y + nextZoom * (country.y - BASE_TRANSLATE[1]);
-      if (x < -20 || x > MAP_SIZE.width + 20 || y < -20 || y > MAP_SIZE.height + 20) {
-        if (node.style.display !== "none") node.style.display = "none";
-      } else {
-        if (node.style.display === "none") node.style.display = "";
-        node.setAttribute("transform", `translate(${x} ${y})`);
+    if (showMicrostates) {
+      for (let i = 0; i < MICROSTATE_POINTS.length; i++) {
+        const node = microstateRefs.current[i];
+        if (!node) continue;
+        const country = MICROSTATE_POINTS[i];
+        const x = BASE_TRANSLATE[0] + nextPan.x + nextZoom * (country.x - BASE_TRANSLATE[0]);
+        const y = BASE_TRANSLATE[1] + nextPan.y + nextZoom * (country.y - BASE_TRANSLATE[1]);
+        if (x < -20 || x > MAP_SIZE.width + 20 || y < -20 || y > MAP_SIZE.height + 20) {
+          if (node.style.display !== "none") node.style.display = "none";
+        } else {
+          if (node.style.display === "none") node.style.display = "";
+          node.setAttribute("transform", `translate(${x} ${y})`);
+        }
       }
     }
     const baseGuess = lastGuessBaseRef.current.guess;
@@ -325,7 +331,7 @@ export const MapView: React.FC<MapViewProps> = ({
     const maxed = nextZoom >= MAX_ZOOM;
     setIsZoomed((prev) => (prev === zoomed ? prev : zoomed));
     setIsMaxZoom((prev) => (prev === maxed ? prev : maxed));
-  }, []);
+  }, [showMicrostates]);
 
   const getCachedRect = useCallback(() => {
     const svg = svgRef.current;
@@ -750,7 +756,7 @@ export const MapView: React.FC<MapViewProps> = ({
   const targetPoint = lastGuess
     ? projectThroughCamera(BASE_PROJECTION([lastGuess.location.lng, lastGuess.location.lat]) as [number, number] | null)
     : null;
-  const resultRoute = lastGuess && showingResult && lastGuess.distance > 0
+  const resultRoute = lastGuess && showingResult && !isExactCountryHit && lastGuess.distance > 0
     ? roundPath(PATH_GENERATOR({
         type: "LineString",
         coordinates: [
@@ -780,9 +786,35 @@ export const MapView: React.FC<MapViewProps> = ({
       )}
 
       {lastGuess && showingResult && (
-        <div className="pointer-events-none absolute left-3 top-3 z-20 rounded-2xl border border-white/20 bg-slate-950/80 px-3.5 py-2.5 text-white shadow-2xl backdrop-blur-md md:left-4 md:top-4 md:px-5 md:py-3">
-          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-200/80">Distance</div>
-          <div className="mt-0.5 text-xl font-black tabular-nums md:text-2xl">{Math.round(lastGuess.distance).toLocaleString()} km</div>
+        <div
+          className={`pointer-events-none absolute left-3 top-3 z-20 rounded-2xl border px-3.5 py-2.5 text-white shadow-2xl backdrop-blur-md md:left-4 md:top-4 md:px-5 md:py-3 ${
+            isExactCountryHit
+              ? "border-emerald-400/40 bg-emerald-950/85"
+              : "border-white/20 bg-slate-950/80"
+          }`}
+        >
+          {isExactCountryHit ? (
+            <>
+              <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300">Correct country</div>
+              <div className="mt-0.5 text-xl font-black tabular-nums md:text-2xl">
+                +{(resultPoints ?? 1000).toLocaleString()} pts
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-200/80">Distance</div>
+              <div className="mt-0.5 flex items-baseline gap-2.5">
+                <span className="text-xl font-black tabular-nums md:text-2xl">
+                  {Math.round(lastGuess.distance).toLocaleString()} km
+                </span>
+                {resultPoints !== undefined && (
+                  <span className="text-xs font-bold tabular-nums text-sky-200 md:text-sm">
+                    +{resultPoints.toLocaleString()} pts
+                  </span>
+                )}
+              </div>
+            </>
+          )}
         </div>
       )}
 

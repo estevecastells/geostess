@@ -93,20 +93,21 @@ function json(data: unknown, status = 200, extraHeaders?: Record<string, string>
   });
 }
 
-function cacheControlForPath(pathname: string): string {
+function cacheControlForPath(pathname: string): { header: string; edgeCacheable: boolean } {
   if (pathname.startsWith("/assets/") || /^\/workbox-[^/]+\.js$/.test(pathname)) {
-    return "public, max-age=31536000, immutable";
+    return { header: "public, max-age=31536000, immutable", edgeCacheable: true };
   }
   if (pathname === "/sw.js") {
-    return "public, max-age=0, must-revalidate";
+    return { header: "public, max-age=0, must-revalidate", edgeCacheable: false };
   }
   if (pathname === "/manifest.webmanifest" || pathname === "/robots.txt") {
-    return "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400";
+    return { header: "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400", edgeCacheable: true };
   }
   if (/\.(?:ico|png|svg|webp|jpg|jpeg|woff2?)$/i.test(pathname)) {
-    return "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800";
+    return { header: "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800", edgeCacheable: true };
   }
-  return "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
+  // HTML/SPA entrypoints must revalidate via ETag so new deploys never serve stale chunk URLs.
+  return { header: "public, max-age=0, must-revalidate", edgeCacheable: false };
 }
 
 async function serveAssetWithCache(
@@ -116,10 +117,9 @@ async function serveAssetWithCache(
 ): Promise<Response> {
   const url = new URL(request.url);
   const isCacheableMethod = request.method === "GET" || request.method === "HEAD";
-  const cacheControl = cacheControlForPath(url.pathname);
-  const bypassEdgeCache = url.pathname === "/sw.js";
+  const { header: cacheControl, edgeCacheable } = cacheControlForPath(url.pathname);
   const edgeCache =
-    isCacheableMethod && !bypassEdgeCache && typeof caches !== "undefined"
+    isCacheableMethod && edgeCacheable && typeof caches !== "undefined"
       ? (caches as unknown as { default?: Cache }).default
       : undefined;
   const cacheKey = edgeCache ? new Request(url.toString(), { method: "GET" }) : null;
@@ -147,7 +147,7 @@ async function serveAssetWithCache(
   headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
   headers.set("x-frame-options", "DENY");
-  headers.set("x-worker-cache", bypassEdgeCache ? "BYPASS" : "MISS");
+  headers.set("x-worker-cache", edgeCacheable ? "MISS" : "BYPASS");
 
   const response = new Response(assetResponse.body, {
     status: assetResponse.status,

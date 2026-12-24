@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { MapView } from "./MapView";
 import { ScoreBoard } from "./ScoreBoard";
 import { PopulationGuess } from "./PopulationGuess";
@@ -86,7 +86,10 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, []);
 
+  const initializedRef = useRef(false);
   useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
     if (isPopulationMode) {
       selectNewPopulationCountry();
     } else if (isFlagMode) {
@@ -94,6 +97,8 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     } else {
       selectNewLocation();
     }
+    // Initial round pick runs once on mount for the active gameMode
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -214,7 +219,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     const duration = 3000;
     toast.custom(
       () => (
-        <div className="relative w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-white/20 bg-slate-950/90 px-4 py-3 text-white shadow-2xl backdrop-blur">
+        <div className="relative mt-20 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-white/20 bg-slate-950/90 px-4 py-3 text-white shadow-2xl backdrop-blur sm:mt-24">
           {/* Progress bar */}
           <div className="absolute top-0 left-0 right-0 h-1 bg-primary-foreground/20 rounded-t-lg overflow-hidden">
             <div 
@@ -268,7 +273,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     }
   };
 
-  const handleNextTurn = () => {
+  const handleNextTurn = useCallback(() => {
     // Mark location/country as used and pass the updated set synchronously to avoid immediate repeats
     const nextUsed = new Set(usedLocations);
     let lastKey: string | undefined;
@@ -308,7 +313,29 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
     } else {
       selectNewLocation(nextUsed, lastKey);
     }
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentFlagCountry, currentLocation, currentPlayerIndex, currentPopulationCountry, currentRound, isFlagMode, isPopulationMode, players.length, totalTurns, usedLocations]);
+
+  // Allow pressing Enter to advance cleanly after a result is revealed (deferred one frame to ignore the submit Enter).
+  useEffect(() => {
+    if (!isShowingResult || gameOver) return;
+    let armed = false;
+    const rafId = requestAnimationFrame(() => {
+      armed = true;
+    });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!armed || event.repeat || event.key !== "Enter") return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "BUTTON" || target.tagName === "INPUT" || target.tagName === "A")) return;
+      event.preventDefault();
+      handleNextTurn();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [gameOver, handleNextTurn, isShowingResult]);
 
   if (gameOver) {
     const topScore = Math.max(...players.map((player) => player.score));
@@ -380,7 +407,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
         />
 
         {isShowingResult && (
-          <div className="absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-50 -translate-x-1/2">
+          <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 z-50 -translate-x-1/2">
             <Button
               onClick={handleNextTurn}
               size="lg"
@@ -429,7 +456,7 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
         />
 
         {isShowingResult && (
-          <div className="absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-50 -translate-x-1/2">
+          <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 z-50 -translate-x-1/2">
             <Button
               onClick={handleNextTurn}
               size="lg"
@@ -486,6 +513,8 @@ export const GameBoard = ({ players: initialPlayers, totalTurns, gameMode, radiu
           lastGuess={lastGuess}
           showingResult={isShowingResult}
           showMicrostates={gameMode === "countries"}
+          isExactCountryHit={gameMode === "countries" && lastGuess?.points === 1000}
+          resultPoints={lastGuess?.points}
           instruction={learningMode ? "Place your guess · the answer appears after" : undefined}
         />
         

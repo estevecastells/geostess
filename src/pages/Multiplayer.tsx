@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Check, Copy, Crown, Gamepad2, Hash, Loader2, LogOut, Play, Radio, Share2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,10 +10,11 @@ import { ScoreBoard } from "@/components/ScoreBoard";
 import {
   advanceMultiplayerRoom,
   createMultiplayerRoom,
-  getMultiplayerRoom,
   joinMultiplayerRoom,
+  MultiplayerApiError,
   type MultiplayerRoom,
   type MultiplayerSession,
+  pollMultiplayerRoom,
   startMultiplayerRoom,
   submitMultiplayerGuess,
 } from "@/lib/multiplayer";
@@ -42,42 +43,79 @@ export default function Multiplayer() {
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const etagRef = useRef<string | null>(null);
 
   const saveSession = (nextSession: MultiplayerSession, nextRoom: MultiplayerRoom) => {
-    localStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
+    } catch {
+      // Ignore storage quota / private mode failures
+    }
+    etagRef.current = null;
     setSession(nextSession);
     setRoom(nextRoom);
     setError(null);
   };
 
-  const leaveRoom = () => {
-    localStorage.removeItem(SESSION_KEY);
+  const leaveRoom = useCallback(() => {
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch {
+      // Ignore storage failures
+    }
+    etagRef.current = null;
     setSession(null);
     setRoom(null);
     setError(null);
-  };
+  }, []);
 
   useEffect(() => {
     if (!session) return;
     let active = true;
+    let inFlight = false;
 
     const refresh = async () => {
+      if (!active || inFlight || document.hidden) return;
+      inFlight = true;
       try {
-        const response = await getMultiplayerRoom(session);
-        if (active) {
+        const response = await pollMultiplayerRoom(session, etagRef.current);
+        if (!active) return;
+        etagRef.current = response.etag;
+        if (!response.notModified && response.room) {
           setRoom((previous) => previous?.revision === response.room.revision ? previous : response.room);
-          setError(null);
         }
+        setError(null);
       } catch (refreshError) {
-        if (active) setError(refreshError instanceof Error ? refreshError.message : "Could not refresh the room.");
+        if (!active) return;
+        if (refreshError instanceof MultiplayerApiError && (refreshError.status === 401 || refreshError.status === 404)) {
+          try {
+            localStorage.removeItem(SESSION_KEY);
+          } catch {
+            // Ignore storage failures
+          }
+          etagRef.current = null;
+          setSession(null);
+          setRoom(null);
+          setError(refreshError.message);
+          return;
+        }
+        setError(refreshError instanceof Error ? refreshError.message : "Could not refresh the room.");
+      } finally {
+        inFlight = false;
       }
+    };
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) void refresh();
     };
 
     void refresh();
     const timer = window.setInterval(() => void refresh(), 1_250);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       active = false;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [session]);
 
@@ -141,7 +179,7 @@ export default function Multiplayer() {
     }
   };
 
-  const nextTurn = async () => {
+  const nextTurn = useCallback(async () => {
     if (!session) return;
     setPendingAction("advance");
     setError(null);
@@ -153,7 +191,20 @@ export default function Multiplayer() {
     } finally {
       setPendingAction(null);
     }
-  };
+  }, [session]);
+
+  useEffect(() => {
+    if (room?.status !== "playing" || room.phase !== "result" || !room.you.isHost || pendingAction !== null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.key !== "Enter") return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "BUTTON" || target.tagName === "INPUT" || target.tagName === "A")) return;
+      event.preventDefault();
+      void nextTurn();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [nextTurn, pendingAction, room?.phase, room?.status, room?.you.isHost]);
 
   if (!session) {
     return (
@@ -361,7 +412,12 @@ export default function Multiplayer() {
           <div className="break-words text-base font-black leading-tight text-primary sm:text-2xl lg:text-3xl">{room.question?.label}</div>
           <div className="truncate text-[11px] font-semibold text-foreground/70 sm:text-sm">{turnStatus}</div>
         </div>
-        <Badge variant="outline" className="shrink-0 gap-1 font-mono" aria-label={`Room code ${room.code}`}><span className="hidden font-sans sm:inline">Room</span> {room.code}</Badge>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <Badge variant="outline" className="shrink-0 gap-1 font-mono" aria-label={`Room code ${room.code}`}><span className="hidden font-sans sm:inline">Room</span> {room.code}</Badge>
+          <Button variant="ghost" size="icon" onClick={leaveRoom} className="h-9 w-9 text-muted-foreground hover:text-destructive" aria-label="Leave room" title="Leave room">
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
       </header>
 
       {error && <div role="alert" className="absolute inset-x-3 top-24 z-50 rounded-lg bg-destructive px-3 py-2 text-center text-sm font-semibold text-destructive-foreground shadow-lg">{error}</div>}
@@ -373,6 +429,8 @@ export default function Multiplayer() {
           showingResult={room.phase === "result"}
           disabled={!room.you.isCurrentPlayer || pendingAction !== null}
           showMicrostates={room.mode === "countries"}
+          isExactCountryHit={room.mode === "countries" && room.result?.points === 1000}
+          resultPoints={room.result?.points}
           instruction={room.you.isCurrentPlayer ? undefined : waitingText}
         />
         {pendingAction === "guess" && <div className="absolute inset-0 z-40 flex items-center justify-center bg-map-bg/30"><Loader2 className="h-9 w-9 animate-spin text-white" /></div>}

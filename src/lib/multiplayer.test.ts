@@ -4,6 +4,8 @@ import {
   createMultiplayerRoom,
   getMultiplayerRoom,
   joinMultiplayerRoom,
+  MultiplayerApiError,
+  pollMultiplayerRoom,
   startMultiplayerRoom,
   submitMultiplayerGuess,
   type MultiplayerSession,
@@ -113,5 +115,30 @@ describe("multiplayer API client", () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({}, { status: 500 }));
 
     await expect(startMultiplayerRoom(session)).rejects.toThrow("The multiplayer request failed.");
+  });
+
+  it("polls with ETag and handles 304 Not Modified without parsing JSON", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ room }), {
+        status: 200,
+        headers: { "content-type": "application/json", etag: 'W/"abc-1"' },
+      }),
+    );
+    const first = await pollMultiplayerRoom(session);
+    expect(first).toEqual({ room, etag: 'W/"abc-1"', notModified: false });
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 304, headers: { etag: 'W/"abc-1"' } }));
+    const second = await pollMultiplayerRoom(session, first.etag);
+    expect(second).toEqual({ room: null, etag: 'W/"abc-1"', notModified: true });
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/rooms/AB%20C%2F12", {
+      headers: { "x-player-token": "secret-token", "if-none-match": 'W/"abc-1"' },
+    });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ error: "Expired" }, { status: 401 }));
+    await expect(pollMultiplayerRoom(session, 'W/"abc-1"')).rejects.toMatchObject({
+      name: "MultiplayerApiError",
+      message: "Expired",
+      status: 401,
+    } satisfies Partial<MultiplayerApiError>);
   });
 });

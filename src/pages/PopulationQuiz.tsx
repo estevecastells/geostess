@@ -24,7 +24,7 @@ export default function PopulationQuiz() {
               Test your knowledge of world demographics and country populations
             </p>
             <Button
-              onClick={() => navigate("/")}
+              onClick={() => navigate("/?mode=population")}
               size="lg"
               className="h-16 px-12 text-xl font-bold bg-white text-primary hover:bg-white/90 shadow-[var(--shadow-game)]"
             >
@@ -114,7 +114,7 @@ export default function PopulationQuiz() {
                 Challenge yourself to guess populations of countries worldwide!
               </p>
               <Button
-                onClick={() => navigate("/")}
+                onClick={() => navigate("/?mode=population")}
                 size="lg"
                 className="h-14 px-10 text-lg font-bold bg-gradient-to-r from-primary to-secondary"
               >

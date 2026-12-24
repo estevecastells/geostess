@@ -2,24 +2,24 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getStatistics, resetStatistics, GameStatistics } from "@/lib/statistics";
-import { Trophy, Target, TrendingUp, Award, RotateCcw, Home } from "lucide-react";
+import { Trophy, Target, TrendingUp, Award, RotateCcw, Home, Play } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 const Statistics = () => {
-  const [stats, setStats] = useState<GameStatistics>(getStatistics());
+  const [stats, setStats] = useState<GameStatistics>(getStatistics);
+  const [confirmingReset, setConfirmingReset] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
     setStats(getStatistics());
   }, []);
 
-  const handleReset = () => {
-    if (confirm("Are you sure you want to reset all statistics? This cannot be undone.")) {
-      resetStatistics();
-      setStats(getStatistics());
-      toast.success("Statistics reset successfully!");
-    }
+  const handleConfirmReset = () => {
+    resetStatistics();
+    setStats(getStatistics());
+    setConfirmingReset(false);
+    toast.success("Statistics reset successfully!");
   };
 
   const gameModeNames = {
@@ -30,83 +30,100 @@ const Statistics = () => {
     flags: "Flag Recognition",
   };
 
-  const averageScore = stats.gamesPlayed > 0 
+  const averageScore = stats.gamesPlayed > 0
     ? Math.round(stats.totalScore / stats.gamesPlayed)
     : 0;
 
   return (
-    <div className="min-h-[100dvh] bg-gradient-to-br from-primary via-secondary to-accent p-3 sm:p-4 md:p-8">
-      <div className="container mx-auto max-w-6xl">
-        <div className="flex items-center justify-between mb-8">
+    <div className="geo-backdrop min-h-[100dvh] p-3 sm:p-5 md:p-8">
+      <div className="container mx-auto max-w-5xl">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 sm:mb-8">
           <div>
-            <h1 className="text-4xl md:text-5xl font-bold text-white mb-2">
-              📊 Your Statistics
+            <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl md:text-5xl">
+              Your Statistics
             </h1>
-            <p className="text-white/80">Track your geography mastery</p>
+            <p className="mt-1 text-sm text-white/80 sm:text-base">Track your local geography mastery across all five modes</p>
           </div>
           <Button
             onClick={() => navigate("/")}
             variant="secondary"
-            className="gap-2"
+            className="gap-2 font-bold shadow-md"
           >
-            <Home className="w-4 h-4" />
+            <Home className="h-4 w-4" aria-hidden="true" />
             Home
           </Button>
         </div>
 
+        {stats.gamesPlayed === 0 && (
+          <Card className="mb-6 border-white/50 bg-card/95 text-center shadow-[var(--shadow-game)] backdrop-blur">
+            <CardContent className="space-y-4 py-10">
+              <Trophy className="mx-auto h-12 w-12 text-primary/70" aria-hidden="true" />
+              <div>
+                <h2 className="text-xl font-bold">No games recorded yet</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Finish a local game in any mode and your scores will appear here automatically.
+                </p>
+              </div>
+              <Button onClick={() => navigate("/")} className="gap-2 bg-gradient-to-r from-primary to-secondary font-bold">
+                <Play className="h-4 w-4" aria-hidden="true" /> Start playing
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Overall Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <Card className="bg-card/95 backdrop-blur">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <Trophy className="w-4 h-4" />
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm">
+                <Trophy className="h-4 w-4 text-primary" aria-hidden="true" />
                 Games Played
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-primary">{stats.gamesPlayed}</p>
+              <p className="text-2xl font-black tabular-nums text-primary sm:text-3xl">{stats.gamesPlayed.toLocaleString()}</p>
             </CardContent>
           </Card>
 
           <Card className="bg-card/95 backdrop-blur">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <Target className="w-4 h-4" />
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm">
+                <Target className="h-4 w-4 text-primary" aria-hidden="true" />
                 Highest Score
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-primary">{stats.highestScore}</p>
+              <p className="text-2xl font-black tabular-nums text-primary sm:text-3xl">{stats.highestScore.toLocaleString()}</p>
             </CardContent>
           </Card>
 
           <Card className="bg-card/95 backdrop-blur">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <TrendingUp className="w-4 h-4" />
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm">
+                <TrendingUp className="h-4 w-4 text-primary" aria-hidden="true" />
                 Average Score
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-primary">{averageScore}</p>
+              <p className="text-2xl font-black tabular-nums text-primary sm:text-3xl">{averageScore.toLocaleString()}</p>
             </CardContent>
           </Card>
 
           <Card className="bg-card/95 backdrop-blur">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <Award className="w-4 h-4" />
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm">
+                <Award className="h-4 w-4 text-accent" aria-hidden="true" />
                 Perfect Scores
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-primary">{stats.perfectScores}</p>
+              <p className="text-2xl font-black tabular-nums text-primary sm:text-3xl">{stats.perfectScores.toLocaleString()}</p>
             </CardContent>
           </Card>
         </div>
 
         {/* Stats by Game Mode */}
-        <Card className="bg-card/95 backdrop-blur mb-6">
+        <Card className="mb-6 bg-card/95 backdrop-blur">
           <CardHeader>
             <CardTitle>Performance by Game Mode</CardTitle>
             <CardDescription>See how you perform in each game type</CardDescription>
@@ -120,21 +137,21 @@ const Statistics = () => {
 
                 return (
                   <div key={mode} className="border-b pb-4 last:border-b-0 last:pb-0">
-                    <div className="flex items-center justify-between mb-2">
-                      <h3 className="font-semibold text-lg">{name}</h3>
-                      <span className="text-sm text-muted-foreground">
-                        {gamesPlayed} {gamesPlayed === 1 ? 'game' : 'games'}
+                    <div className="mb-2 flex items-center justify-between">
+                      <h3 className="text-base font-bold sm:text-lg">{name}</h3>
+                      <span className="text-xs font-semibold text-muted-foreground sm:text-sm">
+                        {gamesPlayed.toLocaleString()} {gamesPlayed === 1 ? "game" : "games"}
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <p className="text-xs text-muted-foreground">Average Score</p>
-                        <p className="text-2xl font-bold text-primary">{avgScore}</p>
+                        <p className="text-xl font-black tabular-nums text-primary sm:text-2xl">{avgScore.toLocaleString()}</p>
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Total Points</p>
-                        <p className="text-2xl font-bold text-secondary">
-                          {stats.totalScoreByMode[modeKey]}
+                        <p className="text-xl font-black tabular-nums text-secondary sm:text-2xl">
+                          {stats.totalScoreByMode[modeKey].toLocaleString()}
                         </p>
                       </div>
                     </div>
@@ -147,27 +164,39 @@ const Statistics = () => {
 
         {/* Last Played */}
         {stats.lastPlayed && (
-          <Card className="bg-card/95 backdrop-blur mb-6">
-            <CardContent className="pt-6">
+          <Card className="mb-6 bg-card/95 backdrop-blur">
+            <CardContent className="py-4">
               <p className="text-sm text-muted-foreground">
-                Last played: {new Date(stats.lastPlayed).toLocaleDateString()} at{' '}
+                Last played: {new Date(stats.lastPlayed).toLocaleDateString()} at{" "}
                 {new Date(stats.lastPlayed).toLocaleTimeString()}
               </p>
             </CardContent>
           </Card>
         )}
 
-        {/* Reset Button */}
-        <div className="flex justify-center">
-          <Button
-            onClick={handleReset}
-            variant="destructive"
-            className="gap-2"
-            disabled={stats.gamesPlayed === 0}
-          >
-            <RotateCcw className="w-4 h-4" />
-            Reset All Statistics
-          </Button>
+        {/* Reset Button with clean inline confirmation */}
+        <div className="flex flex-wrap items-center justify-center gap-3 pb-4">
+          {!confirmingReset ? (
+            <Button
+              onClick={() => setConfirmingReset(true)}
+              variant="destructive"
+              className="gap-2"
+              disabled={stats.gamesPlayed === 0}
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Reset All Statistics
+            </Button>
+          ) : (
+            <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-destructive/30 bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
+              <span className="text-sm font-semibold text-foreground">Reset all local stats?</span>
+              <Button size="sm" variant="destructive" onClick={handleConfirmReset}>
+                Yes, reset
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setConfirmingReset(false)}>
+                Cancel
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>

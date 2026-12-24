@@ -1,27 +1,31 @@
-import { Toaster } from "@/components/ui/toaster";
+import { lazy, Suspense } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { Loader2 } from "lucide-react";
 import Index from "./pages/Index";
-import NotFound from "./pages/NotFound";
-import CountriesQuiz from "./pages/CountriesQuiz";
-import CitiesQuiz from "./pages/CitiesQuiz";
-import PopulationQuiz from "./pages/PopulationQuiz";
-import RankQuiz from "./pages/RankQuiz";
-import Statistics from "./pages/Statistics";
-import Multiplayer from "./pages/Multiplayer";
 import { OfflineStatus } from "./components/OfflineStatus";
 
-const queryClient = new QueryClient();
+const Statistics = lazy(() => import("./pages/Statistics"));
+const Multiplayer = lazy(() => import("./pages/Multiplayer"));
+const CountriesQuiz = lazy(() => import("./pages/CountriesQuiz"));
+const CitiesQuiz = lazy(() => import("./pages/CitiesQuiz"));
+const PopulationQuiz = lazy(() => import("./pages/PopulationQuiz"));
+const RankQuiz = lazy(() => import("./pages/RankQuiz"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+
+const RouteFallback = () => (
+  <div className="geo-backdrop flex min-h-[100dvh] items-center justify-center">
+    <Loader2 className="h-9 w-9 animate-spin text-white" aria-label="Loading page" />
+  </div>
+);
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <OfflineStatus />
-      <BrowserRouter>
+  <TooltipProvider>
+    <Sonner />
+    <OfflineStatus />
+    <BrowserRouter>
+      <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/statistics" element={<Statistics />} />
@@ -33,9 +37,9 @@ const App = () => (
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
+      </Suspense>
+    </BrowserRouter>
+  </TooltipProvider>
 );
 
 export default App;

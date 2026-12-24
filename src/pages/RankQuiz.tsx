@@ -24,7 +24,7 @@ export default function RankQuiz() {
               Guess where countries rank in global population standings
             </p>
             <Button
-              onClick={() => navigate("/")}
+              onClick={() => navigate("/?mode=rank")}
               size="lg"
               className="h-16 px-12 text-xl font-bold bg-white text-primary hover:bg-white/90 shadow-[var(--shadow-game)]"
             >
@@ -120,7 +120,7 @@ export default function RankQuiz() {
                 Test your knowledge of global population rankings today!
               </p>
               <Button
-                onClick={() => navigate("/")}
+                onClick={() => navigate("/?mode=rank")}
                 size="lg"
                 className="h-14 px-10 text-lg font-bold bg-gradient-to-r from-primary to-secondary"
               >

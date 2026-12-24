@@ -51,4 +51,21 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("world-atlas") || id.includes("d3-geo") || id.includes("topojson-client")) {
+            return "map-engine";
+          }
+          if (id.includes("node_modules/react") || id.includes("node_modules/react-dom") || id.includes("node_modules/react-router")) {
+            return "react-vendor";
+          }
+          if (id.includes("node_modules/@radix-ui")) {
+            return "ui-vendor";
+          }
+        },
+      },
+    },
+  },
 });

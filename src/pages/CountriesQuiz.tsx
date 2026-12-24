@@ -21,10 +21,10 @@ export default function CountriesQuiz() {
               Countries Geography Quiz
             </h1>
             <p className="text-xl md:text-2xl text-white/90 max-w-2xl mx-auto">
-              Challenge yourself to locate all 230+ countries on an interactive world map
+              Challenge yourself to locate 200+ countries and territories on an interactive world map
             </p>
             <Button
-              onClick={() => navigate("/")}
+              onClick={() => navigate("/?mode=countries")}
               size="lg"
               className="h-16 px-12 text-xl font-bold bg-white text-primary hover:bg-white/90 shadow-[var(--shadow-game)]"
             >
@@ -38,14 +38,14 @@ export default function CountriesQuiz() {
               <Globe className="w-12 h-12 text-primary mb-4" />
               <h3 className="text-xl font-bold mb-2">Interactive World Map</h3>
               <p className="text-muted-foreground">
-                Click directly on the map to guess country locations. The closer you are, the more points you earn!
+                Click or tap directly inside the target country&apos;s borders to score 1,000 points per round.
               </p>
             </Card>
             <Card className="p-6 bg-card/80 backdrop-blur">
               <Trophy className="w-12 h-12 text-primary mb-4" />
-              <h3 className="text-xl font-bold mb-2">Score-Based Challenge</h3>
+              <h3 className="text-xl font-bold mb-2">Border-Accurate Scoring</h3>
               <p className="text-muted-foreground">
-                Earn up to 1000 points per guess based on accuracy. Perfect guesses within 50km earn maximum points!
+                Land inside the right country—or tap a microstate marker—for 1,000 points, with instant feedback after every turn.
               </p>
             </Card>
             <Card className="p-6 bg-card/80 backdrop-blur">
@@ -57,7 +57,7 @@ export default function CountriesQuiz() {
             </Card>
             <Card className="p-6 bg-card/80 backdrop-blur">
               <MapPin className="w-12 h-12 text-primary mb-4" />
-              <h3 className="text-xl font-bold mb-2">230+ Countries</h3>
+              <h3 className="text-xl font-bold mb-2">200+ Countries &amp; Territories</h3>
               <p className="text-muted-foreground">
                 Test your knowledge of countries from every continent - from tiny island nations to vast territories.
               </p>
@@ -75,9 +75,9 @@ export default function CountriesQuiz() {
             
             <h3 className="text-2xl font-bold">How the Countries Quiz Works</h3>
             <p className="text-muted-foreground">
-              Our countries quiz uses an interactive world map where you double-click to place your guess. The game calculates 
-              the distance between your guess and the actual location, awarding points based on accuracy. Perfect guesses within 
-              50 kilometers earn the maximum 1000 points, while guesses further away receive proportionally fewer points.
+              Our countries quiz uses an interactive world map where you click or tap once to place your guess. Zoom and pan
+              smoothly to locate even tiny island nations and microstates. Clicking inside the target country awards 1,000 points,
+              and after each guess the map reveals the answer so you learn every round.
             </p>
 
             <h3 className="text-2xl font-bold">Educational Benefits</h3>
@@ -105,7 +105,7 @@ export default function CountriesQuiz() {
                 Join thousands of players worldwide and start mastering country locations today!
               </p>
               <Button
-                onClick={() => navigate("/")}
+                onClick={() => navigate("/?mode=countries")}
                 size="lg"
                 className="h-14 px-10 text-lg font-bold bg-gradient-to-r from-primary to-secondary"
               >

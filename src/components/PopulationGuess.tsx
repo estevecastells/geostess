@@ -14,21 +14,24 @@ interface PopulationGuessProps {
 export const PopulationGuess = ({ country, onGuess, learningMode = false }: PopulationGuessProps) => {
   const [guess, setGuess] = useState<string>("");
   const [submitted, setSubmitted] = useState(false);
+  const [submittedValue, setSubmittedValue] = useState<number | null>(null);
   const [score, setScore] = useState<number | null>(null);
 
+  const parsedGuess = parseInt(guess.replace(/\D/g, ""), 10);
+  const isValidGuess = Number.isFinite(parsedGuess) && parsedGuess > 0;
+
   const handleSubmit = () => {
-    if (submitted) return;
-    const guessNum = parseInt(guess.replace(/\D/g, ""), 10);
-    if (isNaN(guessNum) || guessNum <= 0) return;
+    if (submitted || !isValidGuess) return;
 
     const actualPop = country.population2024;
-    const difference = Math.abs(actualPop - guessNum);
+    const difference = Math.abs(actualPop - parsedGuess);
     const percentageOff = (difference / actualPop) * 100;
     
     // Score from 0-1000, higher is better
     let calculatedScore = Math.max(0, 1000 - (percentageOff * 10));
     calculatedScore = Math.round(calculatedScore);
     
+    setSubmittedValue(parsedGuess);
     setScore(calculatedScore);
     setSubmitted(true);
     onGuess(calculatedScore);
@@ -93,6 +96,8 @@ export const PopulationGuess = ({ country, onGuess, learningMode = false }: Popu
                 <Input
                   id="population-guess"
                   type="text"
+                  inputMode="numeric"
+                  autoFocus
                   value={guess}
                   onChange={(e) => {
                     const formatted = formatNumber(e.target.value);
@@ -109,7 +114,7 @@ export const PopulationGuess = ({ country, onGuess, learningMode = false }: Popu
 
               <Button
                 onClick={handleSubmit}
-                disabled={!guess}
+                disabled={!isValidGuess}
                 className="w-full h-12 md:h-14 text-base md:text-lg font-semibold bg-gradient-to-r from-primary to-secondary hover:opacity-90"
               >
                 Submit Guess
@@ -132,8 +137,15 @@ export const PopulationGuess = ({ country, onGuess, learningMode = false }: Popu
                 <div className="bg-gradient-to-r from-secondary/20 to-accent/20 rounded-lg p-4 md:p-6 text-center border-2 border-secondary/30">
                   <p className="text-xs md:text-sm text-muted-foreground mb-2">Your Guess</p>
                   <p className="text-xl md:text-3xl font-bold text-foreground">
-                    {parseInt(guess.replace(/,/g, "")).toLocaleString()}
+                    {(submittedValue ?? 0).toLocaleString()}
                   </p>
+                  {submittedValue !== null && (
+                    <p className="text-xs md:text-sm text-muted-foreground mt-1">
+                      {submittedValue === country.population2024
+                        ? "Exact match!"
+                        : `${((Math.abs(country.population2024 - submittedValue) / country.population2024) * 100).toFixed(1)}% off`}
+                    </p>
+                  )}
                 </div>
 
                 <div className="bg-gradient-to-r from-accent/20 to-primary/20 rounded-lg p-4 md:p-6 text-center border-2 border-accent/30">

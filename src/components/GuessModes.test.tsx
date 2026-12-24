@@ -96,12 +96,18 @@ describe("RankGuess", () => {
     expect(screen.getByText(/Learning Mode/)).toBeInTheDocument();
   });
 
-  it("ignores rank zero", async () => {
+  it("ignores rank zero and out-of-range ranks above 234", async () => {
     const user = userEvent.setup();
     const onGuess = vi.fn();
     render(<RankGuess country={populationCountry} onGuess={onGuess} />);
-    await user.type(screen.getByLabelText("What is its world rank by population?"), "0{enter}");
+    const input = screen.getByLabelText("What is its world rank by population?");
+    await user.type(input, "0{enter}");
     expect(onGuess).not.toHaveBeenCalled();
+
+    await user.clear(input);
+    await user.type(input, "235{enter}");
+    expect(onGuess).not.toHaveBeenCalled();
+    expect(screen.getByText("Enter a rank between 1 and 234")).toBeInTheDocument();
   });
 });
 

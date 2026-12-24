@@ -116,12 +116,20 @@ const SetupShell = ({
   );
 };
 
+const VALID_MODES = new Set<GameMode>(["countries", "cities", "population", "rank", "flags"]);
+
+function readInitialModeFromUrl(): GameMode {
+  if (typeof window === "undefined") return "countries";
+  const param = new URLSearchParams(window.location.search).get("mode") as GameMode | null;
+  return param && VALID_MODES.has(param) ? param : "countries";
+}
+
 export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   const [step, setStep] = useState<SetupStep>("count");
   const [playerCount, setPlayerCount] = useState<string>("2");
   const [playerNames, setPlayerNames] = useState<string[]>([]);
   const [totalTurns, setTotalTurns] = useState<string>("5");
-  const [gameMode, setGameMode] = useState<GameMode>("countries");
+  const [gameMode, setGameMode] = useState<GameMode>(readInitialModeFromUrl);
   const [radiusMultiplier, setRadiusMultiplier] = useState<number>(1);
   const [hideCountryName, setHideCountryName] = useState<boolean>(false);
   const [learningMode, setLearningMode] = useState<boolean>(false);
@@ -130,21 +138,6 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
   const heroRef = useRef<HTMLElement>(null);
   const parsedRounds = parseInt(totalTurns);
   const roundsValid = Number.isInteger(parsedRounds) && parsedRounds >= 1 && parsedRounds <= 50;
-
-  // Load saved player names from localStorage on mount
-  useEffect(() => {
-    const savedNames = localStorage.getItem("geostess-player-names");
-    if (savedNames) {
-      try {
-        const parsed = JSON.parse(savedNames);
-        if (Array.isArray(parsed)) {
-          // Will be used when setting player count
-        }
-      } catch (e) {
-        // Invalid data, ignore
-      }
-    }
-  }, []);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -200,7 +193,11 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
     const turns = parseInt(totalTurns);
 
     // Save player names to localStorage for future games
-    localStorage.setItem("geostess-player-names", JSON.stringify(playerNames.map((n) => n.trim())));
+    try {
+      localStorage.setItem("geostess-player-names", JSON.stringify(playerNames.map((n) => n.trim())));
+    } catch {
+      // Ignore storage quota / private mode failures
+    }
 
     onStartGame(players, turns, gameMode, radiusMultiplier, hideCountryName, learningMode);
   };
@@ -292,7 +289,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
       >
         <div className="mb-5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-muted-foreground">
           <span className="rounded-full bg-primary/10 px-3 py-1.5 text-primary">{modeOptions.find((option) => option.id === gameMode)?.title}</span>
-          <span className="rounded-full bg-muted px-3 py-1.5">{totalTurns} rounds</span>
+          <span className="rounded-full bg-muted px-3 py-1.5">{parsedRounds} {parsedRounds === 1 ? "round" : "rounds"}</span>
           {learningMode && <span className="rounded-full bg-accent/10 px-3 py-1.5 text-accent">Learning mode</span>}
         </div>
 
@@ -307,6 +304,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                     type="text"
                     value={name}
                     onChange={(e) => handleNameChange(index, e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleStart()}
                     placeholder={`Player ${index + 1}`}
                     className="h-11 bg-card"
                   />
@@ -415,6 +413,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
             max="50"
             value={totalTurns}
             onChange={(e) => setTotalTurns(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && roundsValid && handleTurnsSubmit()}
             aria-invalid={!roundsValid}
             aria-describedby="rounds-help"
             className="h-20 bg-background/70 text-center text-4xl font-black tabular-nums"
@@ -537,6 +536,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
                   max="10"
                   value={playerCount}
                   onChange={(e) => setPlayerCount(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleCountSubmit()}
                   aria-describedby="players-help"
                   className="h-16 border-2 border-primary/25 bg-background/70 text-center text-3xl font-black tabular-nums focus-visible:border-primary"
                 />
@@ -590,7 +590,7 @@ export const PlayerSetup = ({ onStartGame }: PlayerSetupProps) => {
               </p>
               <ul className="space-y-2 text-muted-foreground ml-4">
                 <li>
-                  <strong>🗺️ Countries:</strong> Locate over 230 countries and territories on the world map
+                  <strong>🗺️ Countries:</strong> Locate over 200 countries and territories on the world map
                 </li>
                 <li>
                   <strong>🏙️ Cities:</strong> Find major metropolitan areas from every continent with adjustable
