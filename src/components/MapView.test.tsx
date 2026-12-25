@@ -290,4 +290,29 @@ describe("MapView interactions", () => {
     expect(screen.getByTestId("clicked-country-highlight")).toHaveAttribute("d");
     expect(screen.getByText("You clicked France")).toBeInTheDocument();
   });
+
+  it("renders a clean timeout state without a 0 km badge or phantom guess marker", () => {
+    render(
+      <MapView
+        onMapClick={vi.fn()}
+        showingResult
+        timedOut
+        targetCountryName="Spain"
+        resultPoints={0}
+        lastGuess={{
+          location: { lat: 40.4637, lng: -3.7492 },
+          guessLat: 40.4637,
+          guessLng: -3.7492,
+          distance: 0,
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Time's up")).toBeInTheDocument();
+    expect(screen.getByText("+0 pts")).toBeInTheDocument();
+    expect(screen.queryByText("0 km")).not.toBeInTheDocument();
+    expect(screen.queryByText("Your guess")).not.toBeInTheDocument();
+    expect(screen.getByText("Correct location")).toBeInTheDocument();
+    expect(screen.getByTestId("target-country-highlight")).toHaveAttribute("d");
+  });
 });

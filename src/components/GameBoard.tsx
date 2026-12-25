@@ -107,6 +107,7 @@ export const GameBoard = ({
   const [usedLocations, setUsedLocations] = useState<Set<string>>(new Set());
   const [lastGuess, setLastGuess] = useState<GuessResult | null>(null);
   const [isShowingResult, setIsShowingResult] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [currentRound, setCurrentRound] = useState(1);
   const [currentStreak, setCurrentStreak] = useState(0);
@@ -153,6 +154,7 @@ export const GameBoard = ({
     if (picked.nextUsed !== usedSet) setUsedLocations(picked.nextUsed);
     setCurrentPopulationCountry(picked.selected);
     setIsShowingResult(false);
+    setTimedOut(false);
     setTimeLeft(turnSeconds > 0 ? turnSeconds : null);
   };
 
@@ -166,6 +168,7 @@ export const GameBoard = ({
     if (picked.nextUsed !== usedSet) setUsedLocations(picked.nextUsed);
     setCurrentFlagCountry(picked.selected);
     setIsShowingResult(false);
+    setTimedOut(false);
     setTimeLeft(turnSeconds > 0 ? turnSeconds : null);
   };
 
@@ -180,6 +183,7 @@ export const GameBoard = ({
     setCurrentLocation(picked.selected);
     setLastGuess(null);
     setIsShowingResult(false);
+    setTimedOut(false);
     setTimeLeft(turnSeconds > 0 ? turnSeconds : null);
   };
 
@@ -224,6 +228,7 @@ export const GameBoard = ({
         });
       }
       if (streakMode) setStreakEnded(true);
+      setTimedOut(true);
       setIsShowingResult(true);
       toast.info("⏱ Time's up! +0 pts");
       return;
@@ -321,6 +326,7 @@ export const GameBoard = ({
   };
 
   const handlePopulationGuess = (points: number) => {
+    if (isShowingResult) return;
     if (points >= 800) playCorrectSound();
     else if (points >= 400) playGoodSound();
     else playWrongSound();
@@ -334,6 +340,7 @@ export const GameBoard = ({
   };
 
   const handleFlagGuess = (points: number, isCorrect: boolean) => {
+    if (isShowingResult) return;
     if (isCorrect) playCorrectSound();
     else playWrongSound();
 
@@ -468,12 +475,24 @@ export const GameBoard = ({
   if (isFlagMode && currentFlagCountry && !gameOver) {
     return (
       <div className="relative min-h-[100dvh]">
-        <FlagGuess
-          key={`${currentRound}-${currentPlayerIndex}-${currentFlagCountry.name}`}
-          country={currentFlagCountry}
-          onGuess={handleFlagGuess}
-          learningMode={learningMode}
-        />
+        {timedOut ? (
+          <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent px-3 pb-36 pt-24 sm:p-4 sm:py-24">
+            <div className="w-full max-w-lg space-y-4 rounded-xl bg-card p-6 text-center shadow-[var(--shadow-game)] sm:p-8">
+              <p className="text-sm font-black uppercase tracking-widest text-destructive">Time&apos;s up</p>
+              <p className="inline-flex rounded-full bg-destructive/10 px-3 py-1 text-sm font-bold tabular-nums text-destructive">+0 pts</p>
+              <p className="text-lg text-muted-foreground">
+                The correct answer was: <span className="font-bold text-primary">{currentFlagCountry.name}</span>
+              </p>
+            </div>
+          </div>
+        ) : (
+          <FlagGuess
+            key={`${currentRound}-${currentPlayerIndex}-${currentFlagCountry.name}`}
+            country={currentFlagCountry}
+            onGuess={handleFlagGuess}
+            learningMode={learningMode}
+          />
+        )}
 
         <GameStatusBar
           currentRound={currentRound}
@@ -507,7 +526,20 @@ export const GameBoard = ({
   if (isPopulationMode && currentPopulationCountry && !gameOver) {
     return (
       <div className="relative min-h-[100dvh]">
-        {gameMode === "population" ? (
+        {timedOut ? (
+          <div className="flex min-h-[100dvh] items-center justify-center bg-gradient-to-br from-primary via-secondary to-accent px-3 pb-36 pt-24 sm:p-4 sm:py-24">
+            <div className="w-full max-w-lg space-y-4 rounded-xl bg-card p-6 text-center shadow-[var(--shadow-game)] sm:p-8">
+              <p className="text-sm font-black uppercase tracking-widest text-destructive">Time&apos;s up</p>
+              <p className="inline-flex rounded-full bg-destructive/10 px-3 py-1 text-sm font-bold tabular-nums text-destructive">+0 pts</p>
+              <h2 className="text-2xl font-bold text-foreground">{currentPopulationCountry.country}</h2>
+              <p className="text-lg text-muted-foreground">
+                {gameMode === "population"
+                  ? <>Actual population: <span className="font-bold text-primary">{currentPopulationCountry.population2024.toLocaleString()}</span></>
+                  : <>Actual world rank: <span className="font-bold text-primary">#{currentPopulationCountry.worldRank}</span></>}
+              </p>
+            </div>
+          </div>
+        ) : gameMode === "population" ? (
           <PopulationGuess
             key={`${currentRound}-${currentPlayerIndex}-${currentPopulationCountry.country}`}
             country={currentPopulationCountry}
@@ -613,6 +645,7 @@ export const GameBoard = ({
           onMapClick={handleMapClick}
           lastGuess={lastGuess}
           showingResult={isShowingResult}
+          timedOut={timedOut}
           showMicrostates={gameMode === "countries"}
           isExactCountryHit={gameMode === "countries" && lastGuess?.points === 1000}
           resultPoints={lastGuess?.points}
