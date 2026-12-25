@@ -40,6 +40,7 @@ interface MapViewProps {
     distance: number;
   } | null;
   showingResult: boolean;
+  timedOut?: boolean;
   disabled?: boolean;
   instruction?: string;
   showMicrostates?: boolean;
@@ -325,6 +326,7 @@ export const MapView: React.FC<MapViewProps> = ({
   onMapClick,
   lastGuess,
   showingResult,
+  timedOut = false,
   disabled = false,
   instruction,
   showMicrostates = true,
@@ -535,7 +537,7 @@ export const MapView: React.FC<MapViewProps> = ({
     if (framedResultRef.current === resultKey) return;
     framedResultRef.current = resultKey;
 
-    const targetZoom = getResultZoom(lastGuess.distance);
+    const targetZoom = timedOut ? 3.5 : getResultZoom(lastGuess.distance);
     const sphericalMidpoint = geoInterpolate(
       [lastGuess.guessLng, lastGuess.guessLat],
       [lastGuess.location.lng, lastGuess.location.lat],
@@ -548,7 +550,7 @@ export const MapView: React.FC<MapViewProps> = ({
       y: MAP_SIZE.height / 2 - BASE_TRANSLATE[1] - targetZoom * (midpoint[1] - BASE_TRANSLATE[1]),
     };
     commitImmediateView({ zoom: targetZoom, pan: clampMapPan(targetPan, targetZoom, MAP_SIZE) });
-  }, [commitImmediateView, lastGuess, showingResult]);
+  }, [commitImmediateView, lastGuess, showingResult, timedOut]);
 
   const calculateZoomView = useCallback((
     currentView: MapViewState,
@@ -858,7 +860,7 @@ export const MapView: React.FC<MapViewProps> = ({
   const targetPoint = lastGuess
     ? projectThroughCamera(BASE_PROJECTION([lastGuess.location.lng, lastGuess.location.lat]) as [number, number] | null)
     : null;
-  const resultRoute = lastGuess && showingResult && !isExactCountryHit && lastGuess.distance > 0
+  const resultRoute = lastGuess && showingResult && !timedOut && !isExactCountryHit && lastGuess.distance > 0
     ? roundPath(PATH_GENERATOR({
         type: "LineString",
         coordinates: [
@@ -896,12 +898,19 @@ export const MapView: React.FC<MapViewProps> = ({
       {lastGuess && showingResult && (
         <div
           className={`pointer-events-none absolute left-3 top-3 z-20 rounded-2xl border px-3.5 py-2.5 text-white shadow-2xl backdrop-blur-md md:left-4 md:top-4 md:px-5 md:py-3 ${
-            isExactCountryHit
-              ? "border-emerald-400/40 bg-emerald-950/85"
-              : "border-white/20 bg-slate-950/80"
+            timedOut
+              ? "border-orange-400/40 bg-slate-950/85"
+              : isExactCountryHit
+                ? "border-emerald-400/40 bg-emerald-950/85"
+                : "border-white/20 bg-slate-950/80"
           }`}
         >
-          {isExactCountryHit ? (
+          {timedOut ? (
+            <>
+              <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300">Time&apos;s up</div>
+              <div className="mt-0.5 text-xl font-black tabular-nums md:text-2xl">+0 pts</div>
+            </>
+          ) : isExactCountryHit ? (
             <>
               <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300">Correct country</div>
               <div className="mt-0.5 text-xl font-black tabular-nums md:text-2xl">
@@ -1083,7 +1092,7 @@ export const MapView: React.FC<MapViewProps> = ({
               <circle r="2.5" fill="white" />
             </g>
 
-            {(!multiGuesses || multiGuesses.length === 0) && guessPoint && (
+            {!timedOut && (!multiGuesses || multiGuesses.length === 0) && guessPoint && (
               <g ref={guessMarkerRef} transform={`translate(${guessPoint[0]} ${guessPoint[1]})`}>
                 <title>Your guess</title>
                 <circle r="25" fill="hsl(var(--accent))" opacity={0.13} className="map-guess-pop" />
@@ -1131,7 +1140,7 @@ export const MapView: React.FC<MapViewProps> = ({
       {lastGuess && showingResult && (
         <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden items-center gap-3 rounded-full border border-white/10 bg-slate-950/60 px-3 py-1.5 text-[10px] font-bold text-white/80 backdrop-blur sm:flex">
           <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-success" /> Target</span>
-          <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-accent" /> Your guess</span>
+          {!timedOut && <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-accent" /> Your guess</span>}
         </div>
       )}
     </div>

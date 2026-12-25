@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { countries } from "@/data/countries";
 import {
   calculateCityPoints,
   calculateCountryPoints,
   calculateDistance,
+  isFuzzyCountryMatch,
   normalizeCountryAnswer,
 } from "./scoring";
 
@@ -58,5 +60,39 @@ describe("geography scoring", () => {
     expect(calculateCountryPoints("Macedonia", "North Macedonia")).toBe(1000);
     expect(calculateCountryPoints("Spain", "France")).toBe(0);
     expect(calculateCountryPoints(undefined, "Spain")).toBe(0);
+  });
+
+  it("never returns NaN for antipodal coordinates with floating-point overshoot", () => {
+    const antipodalPairs: Array<[number, number, number, number]> = [
+      [-24.09718654417118, -9.728039387854523, 24.09718654417118, 170.27196061214548],
+      [-80.23554122189799, -154.05220903276978, 80.23554122189799, 25.94779096723022],
+      [-46.61713389685956, 158.48695436046387, 46.61713389685956, -21.51304563953613],
+    ];
+    for (const [lat1, lng1, lat2, lng2] of antipodalPairs) {
+      const distance = calculateDistance(lat1, lng1, lat2, lng2);
+      expect(Number.isFinite(distance)).toBe(true);
+      expect(distance).toBe(20015);
+    }
+  });
+
+  it("allows small typos without accepting a different real country", () => {
+    expect(isFuzzyCountryMatch("Switerland", "Switzerland")).toBe(true);
+    expect(isFuzzyCountryMatch("Icelnd", "Iceland")).toBe(true);
+    expect(isFuzzyCountryMatch("Soth Korea", "South Korea")).toBe(true);
+
+    expect(isFuzzyCountryMatch("Ireland", "Iceland")).toBe(false);
+    expect(isFuzzyCountryMatch("Iceland", "Ireland")).toBe(false);
+    expect(isFuzzyCountryMatch("North Korea", "South Korea")).toBe(false);
+    expect(isFuzzyCountryMatch("South Korea", "North Korea")).toBe(false);
+
+    for (let i = 0; i < countries.length; i += 1) {
+      for (let j = 0; j < countries.length; j += 1) {
+        if (i === j) continue;
+        expect(
+          isFuzzyCountryMatch(countries[i].name, countries[j].name),
+          `"${countries[i].name}" must not fuzzy-match "${countries[j].name}"`,
+        ).toBe(false);
+      }
+    }
   });
 });

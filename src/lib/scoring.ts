@@ -1,3 +1,5 @@
+import { countries } from "../data/countries";
+
 export function normalizeCountryAnswer(value: string) {
   return value
     .toLocaleLowerCase("en")
@@ -57,6 +59,11 @@ export function canonicalizeCountryName(value: string) {
   return COUNTRY_ALIASES[normalized] ?? normalized;
 }
 
+const KNOWN_CANONICAL_COUNTRIES = new Set<string>([
+  ...countries.map((country) => canonicalizeCountryName(country.name)),
+  ...Object.values(COUNTRY_ALIASES),
+]);
+
 export function levenshteinDistance(a: string, b: string): number {
   if (a === b) return 0;
   if (!a.length) return b.length;
@@ -90,7 +97,7 @@ export function isFuzzyCountryMatch(answer: string | undefined, targetCountryNam
   const canonAnswer = canonicalizeCountryName(answer);
   const canonTarget = canonicalizeCountryName(targetCountryName);
   if (canonAnswer === canonTarget) return true;
-  if (canonAnswer.length < 4) return false;
+  if (canonAnswer.length < 4 || KNOWN_CANONICAL_COUNTRIES.has(canonAnswer)) return false;
   const maxEdits = canonTarget.length >= 10 ? 2 : canonTarget.length >= 5 ? 1 : 0;
   if (maxEdits === 0 || Math.abs(canonAnswer.length - canonTarget.length) > maxEdits) return false;
   return levenshteinDistance(canonAnswer, canonTarget) <= maxEdits;
@@ -104,8 +111,9 @@ export function calculateDistance(lat1: number, lng1: number, lat2: number, lng2
   const a =
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  const clampedA = Math.min(1, Math.max(0, a));
 
-  return Math.round(earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  return Math.round(earthRadiusKm * 2 * Math.atan2(Math.sqrt(clampedA), Math.sqrt(1 - clampedA)));
 }
 
 export function calculateCityPoints(distance: number, radiusMultiplier = 1) {

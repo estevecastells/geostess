@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GameBoard } from "./GameBoard";
@@ -204,5 +204,39 @@ describe("GameBoard flows", () => {
     await user.click(screen.getByRole("button", { name: /Next Turn/ }));
 
     expect(await screen.findByText(/Tie:/)).toHaveTextContent("Jessie & Esteve");
+  });
+
+  it("blocks late flag and population submissions after the turn timer expires", async () => {
+    vi.useFakeTimers();
+    try {
+      const flagRun = render(<GameBoard {...baseProps} gameMode="flags" turnSeconds={1} />);
+      expect(screen.getByRole("button", { name: "Correct flag" })).toBeInTheDocument();
+
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+
+      expect(toastMock.info).toHaveBeenCalledWith("⏱ Time's up! +0 pts");
+      expect(screen.queryByRole("button", { name: "Correct flag" })).not.toBeInTheDocument();
+      expect(screen.getByText(/Time's up/)).toBeInTheDocument();
+      expect(screen.getByText("Spain")).toBeInTheDocument();
+      expect(screen.getByText("0")).toBeInTheDocument();
+
+      flagRun.unmount();
+
+      render(<GameBoard {...baseProps} gameMode="population" turnSeconds={1} />);
+      expect(screen.getByRole("button", { name: "Submit population" })).toBeInTheDocument();
+
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+
+      expect(screen.queryByRole("button", { name: "Submit population" })).not.toBeInTheDocument();
+      expect(screen.getByText(/Time's up/)).toBeInTheDocument();
+      expect(screen.getByText("Testland")).toBeInTheDocument();
+      expect(screen.getByText("0")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
