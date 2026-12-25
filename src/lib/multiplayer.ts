@@ -1,6 +1,4 @@
 import type { GameMode } from "@/data/locations";
-import type { Country } from "@/data/countries";
-import type { PopulationData } from "@/data/population";
 import type { RegionId } from "@/data/regions";
 
 export type TurnMode = "turns" | "simultaneous";
@@ -19,12 +17,32 @@ export interface MultiplayerPlayer {
   isHost: boolean;
 }
 
+export interface FlagPrompt {
+  flag: string;
+  choices: string[];
+  hint: string;
+}
+
+export interface PopulationPrompt {
+  country: string;
+  area: string;
+  density: number;
+}
+
+export interface RankPrompt {
+  country: string;
+  population2024: number;
+}
+
 export interface MultiplayerQuestion {
   kind: "map" | "flag" | "population" | "rank";
   label: string;
   instruction: string;
-  flagCountry?: Country;
-  populationCountry?: PopulationData;
+  flag?: string;
+  choices?: string[];
+  hint?: string;
+  populationPrompt?: PopulationPrompt;
+  rankPrompt?: RankPrompt;
 }
 
 export interface SimultaneousPlayerResult {

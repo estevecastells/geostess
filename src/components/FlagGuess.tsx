@@ -3,101 +3,36 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { countries as ALL_COUNTRIES, type Country } from "@/data/countries";
+import { buildFlagChoices, buildFlagHint, getCountryFlag } from "@/data/flags";
+import type { FlagPrompt } from "@/lib/multiplayer";
 import { isFuzzyCountryMatch, normalizeCountryAnswer } from "@/lib/scoring";
 
-interface FlagGuessProps {
-  country: Country;
-  onGuess: (points: number, isCorrect: boolean) => void;
-  onSubmitDetail?: (meta: { answer: string; usedHint: boolean; mode: "type" | "choices" }) => void;
-  learningMode?: boolean;
-}
+type FlagGuessProps =
+  | {
+      country: Country;
+      prompt?: never;
+      onGuess: (points: number, isCorrect: boolean) => void;
+      onSubmitDetail?: (meta: { answer: string; usedHint: boolean; mode: "type" | "choices" }) => void;
+      learningMode?: boolean;
+      disabled?: boolean;
+    }
+  | {
+      country?: undefined;
+      prompt: FlagPrompt;
+      onGuess?: (points: number, isCorrect: boolean) => void;
+      onSubmitDetail: (meta: { answer: string; usedHint: boolean; mode: "type" | "choices" }) => void;
+      learningMode?: boolean;
+      disabled?: boolean;
+    };
 
-// Country name to flag emoji mapping (exported for reuse in Daily & Multiplayer)
-export const getCountryFlag = (countryName: string): string => {
-  const flagMap: Record<string, string> = {
-    "United States": "🇺🇸", "Canada": "🇨🇦", "Mexico": "🇲🇽", "Guatemala": "🇬🇹",
-    "Honduras": "🇭🇳", "Nicaragua": "🇳🇮", "El Salvador": "🇸🇻", "Costa Rica": "🇨🇷",
-    "Panama": "🇵🇦", "Belize": "🇧🇿", "Cuba": "🇨🇺", "Jamaica": "🇯🇲",
-    "Dominican Republic": "🇩🇴", "Haiti": "🇭🇹", "Puerto Rico": "🇵🇷",
-    "Trinidad and Tobago": "🇹🇹", "Bahamas": "🇧🇸", "Barbados": "🇧🇧",
-    "Brazil": "🇧🇷", "Argentina": "🇦🇷", "Chile": "🇨🇱", "Colombia": "🇨🇴",
-    "Peru": "🇵🇪", "Venezuela": "🇻🇪", "Ecuador": "🇪🇨", "Bolivia": "🇧🇴",
-    "Paraguay": "🇵🇾", "Uruguay": "🇺🇾", "Guyana": "🇬🇾", "Suriname": "🇸🇷",
-    "French Guiana": "🇬🇫", "United Kingdom": "🇬🇧", "France": "🇫🇷",
-    "Germany": "🇩🇪", "Italy": "🇮🇹", "Spain": "🇪🇸", "Portugal": "🇵🇹",
-    "Netherlands": "🇳🇱", "Belgium": "🇧🇪", "Switzerland": "🇨🇭", "Austria": "🇦🇹",
-    "Ireland": "🇮🇪", "Luxembourg": "🇱🇺", "Monaco": "🇲🇨", "Sweden": "🇸🇪",
-    "Norway": "🇳🇴", "Finland": "🇫🇮", "Denmark": "🇩🇰", "Iceland": "🇮🇸",
-    "Estonia": "🇪🇪", "Latvia": "🇱🇻", "Lithuania": "🇱🇹", "Poland": "🇵🇱",
-    "Czech Republic": "🇨🇿", "Slovakia": "🇸🇰", "Hungary": "🇭🇺", "Romania": "🇷🇴",
-    "Bulgaria": "🇧🇬", "Ukraine": "🇺🇦", "Belarus": "🇧🇾", "Moldova": "🇲🇩",
-    "Russia": "🇷🇺", "Greece": "🇬🇷", "Albania": "🇦🇱", "North Macedonia": "🇲🇰",
-    "Serbia": "🇷🇸", "Croatia": "🇭🇷", "Bosnia and Herzegovina": "🇧🇦",
-    "Slovenia": "🇸🇮", "Montenegro": "🇲🇪", "Kosovo": "🇽🇰", "Cyprus": "🇨🇾",
-    "Malta": "🇲🇹", "Turkey": "🇹🇷", "Iran": "🇮🇷", "Iraq": "🇮🇶",
-    "Saudi Arabia": "🇸🇦", "Israel": "🇮🇱", "Jordan": "🇯🇴", "Lebanon": "🇱🇧",
-    "Syria": "🇸🇾", "Yemen": "🇾🇪", "Oman": "🇴🇲", "United Arab Emirates": "🇦🇪",
-    "Qatar": "🇶🇦", "Kuwait": "🇰🇼", "Bahrain": "🇧🇭", "Palestine": "🇵🇸",
-    "Armenia": "🇦🇲", "Azerbaijan": "🇦🇿", "Georgia": "🇬🇪", "Afghanistan": "🇦🇫",
-    "Kazakhstan": "🇰🇿", "Uzbekistan": "🇺🇿", "Turkmenistan": "🇹🇲",
-    "Tajikistan": "🇹🇯", "Kyrgyzstan": "🇰🇬", "China": "🇨🇳", "Japan": "🇯🇵",
-    "South Korea": "🇰🇷", "North Korea": "🇰🇵", "Mongolia": "🇲🇳", "Taiwan": "🇹🇼",
-    "Hong Kong": "🇭🇰", "Macau": "🇲🇴", "India": "🇮🇳", "Pakistan": "🇵🇰",
-    "Bangladesh": "🇧🇩", "Nepal": "🇳🇵", "Sri Lanka": "🇱🇰", "Bhutan": "🇧🇹",
-    "Maldives": "🇲🇻", "Indonesia": "🇮🇩", "Thailand": "🇹🇭", "Vietnam": "🇻🇳",
-    "Philippines": "🇵🇭", "Malaysia": "🇲🇾", "Singapore": "🇸🇬", "Myanmar": "🇲🇲",
-    "Cambodia": "🇰🇭", "Laos": "🇱🇦", "Brunei": "🇧🇳", "East Timor": "🇹🇱",
-    "Australia": "🇦🇺", "New Zealand": "🇳🇿", "Papua New Guinea": "🇵🇬",
-    "Fiji": "🇫🇯", "Solomon Islands": "🇸🇧", "Vanuatu": "🇻🇺", "Samoa": "🇼🇸",
-    "Tonga": "🇹🇴", "Palau": "🇵🇼", "Micronesia": "🇫🇲", "Egypt": "🇪🇬",
-    "Morocco": "🇲🇦", "Algeria": "🇩🇿", "Tunisia": "🇹🇳", "Libya": "🇱🇾",
-    "Sudan": "🇸🇩", "South Sudan": "🇸🇸", "Mauritania": "🇲🇷",
-    "Western Sahara": "🇪🇭", "Nigeria": "🇳🇬", "Ghana": "🇬🇭", "Senegal": "🇸🇳",
-    "Cameroon": "🇨🇲", "Ivory Coast": "🇨🇮", "Mali": "🇲🇱", "Burkina Faso": "🇧🇫",
-    "Niger": "🇳🇪", "Guinea": "🇬🇳", "Benin": "🇧🇯", "Togo": "🇹🇬",
-    "Sierra Leone": "🇸🇱", "Liberia": "🇱🇷", "The Gambia": "🇬🇲",
-    "Guinea-Bissau": "🇬🇼", "Cape Verde": "🇨🇻", "Kenya": "🇰🇪", "Ethiopia": "🇪🇹",
-    "Tanzania": "🇹🇿", "Uganda": "🇺🇬", "Somalia": "🇸🇴", "Eritrea": "🇪🇷",
-    "Djibouti": "🇩🇯", "Rwanda": "🇷🇼", "Burundi": "🇧🇮", "Seychelles": "🇸🇨",
-    "Mauritius": "🇲🇺", "Comoros": "🇰🇲",
-    "Democratic Republic of the Congo": "🇨🇩", "Republic of the Congo": "🇨🇬",
-    "Central African Republic": "🇨🇫", "Chad": "🇹🇩", "Gabon": "🇬🇦",
-    "Equatorial Guinea": "🇬🇶", "São Tomé and Príncipe": "🇸🇹",
-    "South Africa": "🇿🇦", "Zimbabwe": "🇿🇼", "Mozambique": "🇲🇿", "Angola": "🇦🇴",
-    "Madagascar": "🇲🇬", "Zambia": "🇿🇲", "Namibia": "🇳🇦", "Botswana": "🇧🇼",
-    "Malawi": "🇲🇼", "Lesotho": "🇱🇸", "Eswatini": "🇸🇿", "Greenland": "🇬🇱",
-    "Liechtenstein": "🇱🇮", "San Marino": "🇸🇲", "Vatican City": "🇻🇦",
-    "Andorra": "🇦🇩", "Saint Lucia": "🇱🇨", "Saint Vincent and the Grenadines": "🇻🇨",
-    "Grenada": "🇬🇩", "Antigua and Barbuda": "🇦🇬", "Dominica": "🇩🇲",
-    "Saint Kitts and Nevis": "🇰🇳", "Marshall Islands": "🇲🇭", "Kiribati": "🇰🇮",
-    "Tuvalu": "🇹🇻", "Nauru": "🇳🇷", "Timor-Leste": "🇹🇱",
-  };
-  return flagMap[countryName] || "🏴";
-};
-
-function buildMultipleChoices(targetName: string): string[] {
-  let seed = 0;
-  for (let i = 0; i < targetName.length; i++) {
-    seed = (seed * 31 + targetName.charCodeAt(i)) >>> 0;
-  }
-  const others = ALL_COUNTRIES.map((c) => c.name).filter((n) => n !== targetName);
-  const picks: string[] = [targetName];
-  let cursor = seed;
-  while (picks.length < 4 && others.length > 0) {
-    cursor = (cursor * 1664525 + 1013904223) >>> 0;
-    const idx = cursor % others.length;
-    picks.push(others.splice(idx, 1)[0]);
-  }
-  // Deterministic shuffle
-  for (let i = picks.length - 1; i > 0; i--) {
-    cursor = (cursor * 1664525 + 1013904223) >>> 0;
-    const j = cursor % (i + 1);
-    [picks[i], picks[j]] = [picks[j], picks[i]];
-  }
-  return picks;
-}
-
-export const FlagGuess = ({ country, onGuess, onSubmitDetail, learningMode = false }: FlagGuessProps) => {
+export const FlagGuess = ({
+  country,
+  prompt,
+  onGuess,
+  onSubmitDetail,
+  learningMode = false,
+  disabled = false,
+}: FlagGuessProps) => {
   const [inputMode, setInputMode] = useState<"type" | "choices">("type");
   const [guess, setGuess] = useState("");
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
@@ -107,12 +42,16 @@ export const FlagGuess = ({ country, onGuess, onSubmitDetail, learningMode = fal
   const [wasSkipped, setWasSkipped] = useState(false);
   const [earnedPoints, setEarnedPoints] = useState(0);
 
-  const flag = getCountryFlag(country.name);
-  const multipleChoices = useMemo(() => buildMultipleChoices(country.name), [country.name]);
+  const flag = prompt ? prompt.flag : getCountryFlag(country.name);
+  const multipleChoices = useMemo(
+    () => (prompt ? prompt.choices : buildFlagChoices(country.name)),
+    [country, prompt],
+  );
+  const hintText = prompt ? prompt.hint : buildFlagHint(country.name);
 
   const suggestions = useMemo(() => {
     const query = normalizeCountryAnswer(guess);
-    if (query.length < 2 || hasGuessed) return [];
+    if (query.length < 2 || hasGuessed || disabled) return [];
     const startsWith: string[] = [];
     const contains: string[] = [];
     for (const item of ALL_COUNTRIES) {
@@ -122,20 +61,24 @@ export const FlagGuess = ({ country, onGuess, onSubmitDetail, learningMode = fal
       else if (norm.includes(query)) contains.push(item.name);
     }
     return [...startsWith, ...contains].slice(0, 5);
-  }, [guess, hasGuessed]);
+  }, [disabled, guess, hasGuessed]);
 
   const handleSkip = () => {
-    if (hasGuessed) return;
+    if (hasGuessed || disabled) return;
+    onSubmitDetail?.({ answer: "", usedHint: showHint, mode: inputMode });
+    if (!country) return;
     setIsCorrect(false);
     setWasSkipped(true);
     setEarnedPoints(0);
     setHasGuessed(true);
-    onSubmitDetail?.({ answer: "", usedHint: showHint, mode: inputMode });
-    onGuess(0, false); // 0 points for skipping
+    onGuess?.(0, false); // 0 points for skipping
   };
 
   const finalizeAnswer = (submittedText: string, mode: "type" | "choices") => {
-    if (!submittedText.trim() || hasGuessed) return;
+    if (!submittedText.trim() || hasGuessed || disabled) return;
+    onSubmitDetail?.({ answer: submittedText, usedHint: showHint, mode });
+    if (!country) return;
+
     const correct = isFuzzyCountryMatch(submittedText, country.name);
     setIsCorrect(correct);
     setWasSkipped(false);
@@ -153,8 +96,7 @@ export const FlagGuess = ({ country, onGuess, onSubmitDetail, learningMode = fal
     }
 
     setEarnedPoints(points);
-    onSubmitDetail?.({ answer: submittedText, usedHint: showHint, mode });
-    onGuess(points, correct);
+    onGuess?.(points, correct);
   };
 
   const handleSubmit = () => finalizeAnswer(guess, "type");
@@ -183,15 +125,6 @@ export const FlagGuess = ({ country, onGuess, onSubmitDetail, learningMode = fal
     if (e.key === "Enter") {
       handleSubmit();
     }
-  };
-
-  const getHint = (): string => {
-    const name = country.name;
-    const words = name.split(" ");
-    if (words.length > 1) {
-      return `${words[0][0]}${".".repeat(words[0].length - 1)} (${words.length} words)`;
-    }
-    return `${name[0]}${".".repeat(name.length - 1)} (${name.length} letters)`;
   };
 
   return (
@@ -250,7 +183,7 @@ export const FlagGuess = ({ country, onGuess, onSubmitDetail, learningMode = fal
                         className="h-14 text-center text-lg"
                         autoComplete="off"
                         autoFocus
-                        disabled={hasGuessed}
+                        disabled={hasGuessed || disabled}
                       />
                       {suggestions.length > 0 && (
                         <ul
@@ -285,7 +218,7 @@ export const FlagGuess = ({ country, onGuess, onSubmitDetail, learningMode = fal
                       <Button
                         variant="outline"
                         onClick={() => setShowHint(true)}
-                        disabled={showHint || hasGuessed}
+                        disabled={showHint || hasGuessed || disabled}
                         className="h-14 w-full text-sm md:text-base"
                       >
                         <span className="hidden sm:inline">💡 Show Hint {!learningMode && "(-50% points)"}</span>
@@ -293,7 +226,7 @@ export const FlagGuess = ({ country, onGuess, onSubmitDetail, learningMode = fal
                       </Button>
                       <Button
                         onClick={handleSubmit}
-                        disabled={!guess.trim() || hasGuessed}
+                        disabled={!guess.trim() || hasGuessed || disabled}
                         className="h-14 w-full bg-gradient-to-r from-primary to-secondary"
                       >
                         Submit Answer
@@ -307,6 +240,7 @@ export const FlagGuess = ({ country, onGuess, onSubmitDetail, learningMode = fal
                         key={option}
                         type="button"
                         variant="outline"
+                        disabled={hasGuessed || disabled}
                         onClick={() => finalizeAnswer(option, "choices")}
                         className="h-14 justify-center text-base font-bold hover:border-primary hover:bg-primary/10"
                       >
@@ -319,7 +253,7 @@ export const FlagGuess = ({ country, onGuess, onSubmitDetail, learningMode = fal
                 <Button
                   variant="ghost"
                   onClick={handleSkip}
-                  disabled={hasGuessed}
+                  disabled={hasGuessed || disabled}
                   className="w-full text-muted-foreground hover:text-foreground"
                 >
                   Skip (0 points)
@@ -327,13 +261,13 @@ export const FlagGuess = ({ country, onGuess, onSubmitDetail, learningMode = fal
 
                 {showHint && (
                   <div className="rounded-lg border border-primary/30 bg-primary/10 p-3">
-                    <p className="text-sm font-medium">Hint: {getHint()}</p>
+                    <p className="text-sm font-medium">Hint: {hintText}</p>
                   </div>
                 )}
               </div>
             )}
 
-            {hasGuessed && (
+            {hasGuessed && country && (
               <div className="space-y-4">
                 <div className={`text-6xl ${isCorrect ? "text-green-500" : "text-red-500"}`}>
                   {isCorrect ? "✓" : (wasSkipped ? "⏭️" : "✗")}

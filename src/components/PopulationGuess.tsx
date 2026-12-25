@@ -4,25 +4,47 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Users, TrendingUp, Globe } from "lucide-react";
 import { PopulationData, formatPopulation } from "@/data/population";
+import type { PopulationPrompt } from "@/lib/multiplayer";
 
-interface PopulationGuessProps {
-  country: PopulationData;
-  onGuess: (guess: number) => void;
-  onSubmitValue?: (value: number) => void;
-  learningMode?: boolean;
-}
+type PopulationGuessProps =
+  | {
+      country: PopulationData;
+      prompt?: never;
+      onGuess: (guess: number) => void;
+      onSubmitValue?: (value: number) => void;
+      learningMode?: boolean;
+      disabled?: boolean;
+    }
+  | {
+      country?: undefined;
+      prompt: PopulationPrompt;
+      onGuess?: (guess: number) => void;
+      onSubmitValue: (value: number) => void;
+      learningMode?: boolean;
+      disabled?: boolean;
+    };
 
-export const PopulationGuess = ({ country, onGuess, onSubmitValue, learningMode = false }: PopulationGuessProps) => {
+export const PopulationGuess = ({
+  country,
+  prompt,
+  onGuess,
+  onSubmitValue,
+  learningMode = false,
+  disabled = false,
+}: PopulationGuessProps) => {
   const [guess, setGuess] = useState<string>("");
   const [submitted, setSubmitted] = useState(false);
   const [submittedValue, setSubmittedValue] = useState<number | null>(null);
   const [score, setScore] = useState<number | null>(null);
 
+  const display = prompt ?? country;
   const parsedGuess = parseInt(guess.replace(/\D/g, ""), 10);
   const isValidGuess = Number.isFinite(parsedGuess) && parsedGuess > 0;
 
   const handleSubmit = () => {
-    if (submitted || !isValidGuess) return;
+    if (submitted || disabled || !isValidGuess) return;
+    onSubmitValue?.(parsedGuess);
+    if (!country) return;
 
     const actualPop = country.population2024;
     const difference = Math.abs(actualPop - parsedGuess);
@@ -35,8 +57,7 @@ export const PopulationGuess = ({ country, onGuess, onSubmitValue, learningMode 
     setSubmittedValue(parsedGuess);
     setScore(calculatedScore);
     setSubmitted(true);
-    onSubmitValue?.(parsedGuess);
-    onGuess(calculatedScore);
+    onGuess?.(calculatedScore);
   };
 
   const formatNumber = (val: string) => {
@@ -62,7 +83,7 @@ export const PopulationGuess = ({ country, onGuess, onSubmitValue, learningMode 
             <div className="flex items-center justify-center gap-2 md:gap-3">
               <Globe className="w-8 h-8 md:w-12 md:h-12 text-primary animate-pulse" />
               <h2 className="text-2xl md:text-4xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-                {country.country}
+                {display.country}
               </h2>
             </div>
             <p className="text-muted-foreground text-base md:text-lg">
@@ -77,14 +98,14 @@ export const PopulationGuess = ({ country, onGuess, onSubmitValue, learningMode 
                 <Users className="w-4 h-4 md:w-5 md:h-5 text-primary" />
                 <span className="text-xs md:text-sm font-medium text-muted-foreground">Area</span>
               </div>
-              <p className="text-lg md:text-2xl font-bold text-foreground">{country.area}</p>
+              <p className="text-lg md:text-2xl font-bold text-foreground">{display.area}</p>
             </div>
             <div className="bg-gradient-to-br from-secondary/10 to-accent/10 rounded-lg p-3 md:p-4 border border-secondary/20">
               <div className="flex items-center gap-2 mb-1 md:mb-2">
                 <TrendingUp className="w-4 h-4 md:w-5 md:h-5 text-secondary" />
                 <span className="text-xs md:text-sm font-medium text-muted-foreground">Density</span>
               </div>
-              <p className="text-lg md:text-2xl font-bold text-foreground">{country.density}/km²</p>
+              <p className="text-lg md:text-2xl font-bold text-foreground">{display.density}/km²</p>
             </div>
           </div>
 
@@ -100,6 +121,7 @@ export const PopulationGuess = ({ country, onGuess, onSubmitValue, learningMode 
                   type="text"
                   inputMode="numeric"
                   autoFocus
+                  disabled={disabled}
                   value={guess}
                   onChange={(e) => {
                     const formatted = formatNumber(e.target.value);
@@ -116,13 +138,13 @@ export const PopulationGuess = ({ country, onGuess, onSubmitValue, learningMode 
 
               <Button
                 onClick={handleSubmit}
-                disabled={!isValidGuess}
+                disabled={!isValidGuess || disabled}
                 className="w-full h-12 md:h-14 text-base md:text-lg font-semibold bg-gradient-to-r from-primary to-secondary hover:opacity-90"
               >
                 Submit Guess
               </Button>
             </>
-          ) : (
+          ) : country ? (
             <>
               {/* Results */}
               <div className="space-y-3 md:space-y-4 animate-fade-in">
@@ -172,7 +194,7 @@ export const PopulationGuess = ({ country, onGuess, onSubmitValue, learningMode 
                 </div>
               </div>
             </>
-          )}
+          ) : null}
         </div>
       </Card>
     </div>

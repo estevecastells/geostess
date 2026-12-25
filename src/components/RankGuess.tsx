@@ -4,25 +4,47 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Trophy, Medal, Award } from "lucide-react";
 import { PopulationData, formatPopulation } from "@/data/population";
+import type { RankPrompt } from "@/lib/multiplayer";
 
-interface RankGuessProps {
-  country: PopulationData;
-  onGuess: (score: number) => void;
-  onSubmitValue?: (rank: number) => void;
-  learningMode?: boolean;
-}
+type RankGuessProps =
+  | {
+      country: PopulationData;
+      prompt?: never;
+      onGuess: (score: number) => void;
+      onSubmitValue?: (rank: number) => void;
+      learningMode?: boolean;
+      disabled?: boolean;
+    }
+  | {
+      country?: undefined;
+      prompt: RankPrompt;
+      onGuess?: (score: number) => void;
+      onSubmitValue: (rank: number) => void;
+      learningMode?: boolean;
+      disabled?: boolean;
+    };
 
-export const RankGuess = ({ country, onGuess, onSubmitValue, learningMode = false }: RankGuessProps) => {
+export const RankGuess = ({
+  country,
+  prompt,
+  onGuess,
+  onSubmitValue,
+  learningMode = false,
+  disabled = false,
+}: RankGuessProps) => {
   const [guess, setGuess] = useState<string>("");
   const [submitted, setSubmitted] = useState(false);
   const [submittedRank, setSubmittedRank] = useState<number | null>(null);
   const [score, setScore] = useState<number | null>(null);
 
+  const display = prompt ?? country;
   const parsedRank = parseInt(guess, 10);
   const isValidRank = Number.isInteger(parsedRank) && parsedRank >= 1 && parsedRank <= 234;
 
   const handleSubmit = () => {
-    if (submitted || !isValidRank) return;
+    if (submitted || disabled || !isValidRank) return;
+    onSubmitValue?.(parsedRank);
+    if (!country) return;
 
     const actualRank = country.worldRank;
     const difference = Math.abs(actualRank - parsedRank);
@@ -35,14 +57,13 @@ export const RankGuess = ({ country, onGuess, onSubmitValue, learningMode = fals
     setSubmittedRank(parsedRank);
     setScore(calculatedScore);
     setSubmitted(true);
-    onSubmitValue?.(parsedRank);
-    onGuess(calculatedScore);
+    onGuess?.(calculatedScore);
   };
 
-  const getRankIcon = () => {
-    if (country.worldRank === 1) return <Trophy className="w-16 h-16 text-yellow-500 animate-bounce" />;
-    if (country.worldRank <= 3) return <Medal className="w-16 h-16 text-orange-500 animate-bounce" />;
-    if (country.worldRank <= 10) return <Award className="w-16 h-16 text-blue-500 animate-bounce" />;
+  const getRankIcon = (rank: number) => {
+    if (rank === 1) return <Trophy className="w-16 h-16 text-yellow-500 animate-bounce" />;
+    if (rank <= 3) return <Medal className="w-16 h-16 text-orange-500 animate-bounce" />;
+    if (rank <= 10) return <Award className="w-16 h-16 text-blue-500 animate-bounce" />;
     return <Trophy className="w-16 h-16 text-primary animate-pulse" />;
   };
 
@@ -66,7 +87,7 @@ export const RankGuess = ({ country, onGuess, onSubmitValue, learningMode = fals
               </div>
             </div>
             <h2 className="text-2xl md:text-4xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-              {country.country}
+              {display.country}
             </h2>
             <p className="text-muted-foreground text-base md:text-lg">
               Guess its population rank in the world
@@ -77,10 +98,10 @@ export const RankGuess = ({ country, onGuess, onSubmitValue, learningMode = fals
           <div className="bg-gradient-to-r from-primary/10 to-secondary/10 rounded-lg p-4 md:p-6 border border-primary/20">
             <p className="text-center text-xs md:text-sm text-muted-foreground mb-2">Population 2024</p>
             <p className="text-center text-2xl md:text-3xl font-bold text-primary">
-              {country.population2024.toLocaleString()}
+              {display.population2024.toLocaleString()}
             </p>
             <p className="text-center text-base md:text-lg text-muted-foreground mt-1">
-              ({formatPopulation(country.population2024)})
+              ({formatPopulation(display.population2024)})
             </p>
           </div>
 
@@ -98,6 +119,7 @@ export const RankGuess = ({ country, onGuess, onSubmitValue, learningMode = fals
                     type="number"
                     inputMode="numeric"
                     autoFocus
+                    disabled={disabled}
                     min="1"
                     max="234"
                     value={guess}
@@ -114,18 +136,18 @@ export const RankGuess = ({ country, onGuess, onSubmitValue, learningMode = fals
 
               <Button
                 onClick={handleSubmit}
-                disabled={!isValidRank}
+                disabled={!isValidRank || disabled}
                 className="w-full h-12 md:h-14 text-base md:text-lg font-semibold bg-gradient-to-r from-primary to-secondary hover:opacity-90"
               >
                 Submit Guess
               </Button>
             </>
-          ) : (
+          ) : country ? (
             <>
               {/* Results */}
               <div className="space-y-3 md:space-y-4 animate-fade-in">
                 <div className="flex justify-center mb-2 md:mb-4">
-                  {getRankIcon()}
+                  {getRankIcon(country.worldRank)}
                 </div>
 
                 <div className="bg-gradient-to-r from-primary/20 to-secondary/20 rounded-lg p-4 md:p-6 text-center border-2 border-primary/30">
@@ -169,7 +191,7 @@ export const RankGuess = ({ country, onGuess, onSubmitValue, learningMode = fals
                 </div>
               </div>
             </>
-          )}
+          ) : null}
         </div>
       </Card>
     </div>

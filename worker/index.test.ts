@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/vitest-plugin/types" />
 
-import { SELF } from "cloudflare:test";
+import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
 interface Session {
@@ -259,7 +259,11 @@ describe("multiplayer Worker", () => {
     const started = await request(`/api/rooms/${host.session.code}/start`, { method: "POST" }, host.session.token);
     expect(started.response.status).toBe(200);
     expect(started.body.room).toMatchObject({ status: "playing", phase: "question", mode: "flags" });
-    const answerName = (started.body.room?.question as unknown as { flagCountry?: { name: string } })?.flagCountry?.name;
+    const storedRow = await env.DB
+      .prepare("SELECT question_json FROM rooms WHERE code = ?")
+      .bind(host.session.code)
+      .first<{ question_json: string }>();
+    const answerName = (JSON.parse(storedRow!.question_json) as { name: string }).name;
     expect(answerName).toBeTruthy();
 
     // Host submits first -> phase stays question until guest answers
@@ -301,5 +305,132 @@ describe("multiplayer Worker", () => {
     const stats = await request("/api/daily/2026-12-24/stats?score=4500");
     expect(stats.response.status).toBe(200);
     expect(stats.body).toMatchObject({ plays: 2, bestScore: 4500, percentile: 50 });
+  });
+
+  it("never double-scores when simultaneous guesses or host reveal race", async () => {
+    const host = await createRoom({ mode: "countries", turnMode: "simultaneous", totalRounds: 2 });
+    const guest = await joinRoom(host.session.code, "Guest");
+
+    const started = await request(`/api/rooms/${host.session.code}/start`, { method: "POST" }, host.session.token);
+    const answer = started.body.room!.question!.label;
+
+    // Both players submit correct guesses concurrently -> each must earn 1000, never 2000
+    const [hostRes, guestRes] = await Promise.all([
+      request(
+        `/api/rooms/${host.session.code}/guess`,
+        { method: "POST", body: JSON.stringify({ lat: 0, lng: 0, clickedCountryId: answer }) },
+        host.session.token,
+      ),
+      request(
+        `/api/rooms/${host.session.code}/guess`,
+        { method: "POST", body: JSON.stringify({ lat: 0, lng: 0, clickedCountryId: answer }) },
+        guest.session.token,
+      ),
+    ]);
+    expect(hostRes.response.status).toBe(200);
+    expect(guestRes.response.status).toBe(200);
+
+    const afterRound1 = await request(`/api/rooms/${host.session.code}`, {}, host.session.token);
+    expect(afterRound1.body.room?.phase).toBe("result");
+    expect(afterRound1.body.room?.players[0].score).toBe(1000);
+    expect(afterRound1.body.room?.players[1].score).toBe(1000);
+
+    // Round 2: host guesses, then guest guess races with host reveal -> no double-scoring
+    const round2 = await request(`/api/rooms/${host.session.code}/advance`, { method: "POST" }, host.session.token);
+    const answer2 = round2.body.room!.question!.label;
+    await request(
+      `/api/rooms/${host.session.code}/guess`,
+      { method: "POST", body: JSON.stringify({ lat: 0, lng: 0, clickedCountryId: answer2 }) },
+      host.session.token,
+    );
+
+    await Promise.all([
+      request(
+        `/api/rooms/${host.session.code}/guess`,
+        { method: "POST", body: JSON.stringify({ lat: 0, lng: 0, clickedCountryId: answer2 }) },
+        guest.session.token,
+      ),
+      request(`/api/rooms/${host.session.code}/reveal`, { method: "POST" }, host.session.token),
+    ]);
+
+    const afterRound2 = await request(`/api/rooms/${host.session.code}`, {}, host.session.token);
+    expect(afterRound2.body.room?.phase).toBe("result");
+    expect(afterRound2.body.room?.players[0].score).toBe(2000);
+    expect(afterRound2.body.room?.players[1].score).toBeLessThanOrEqual(2000);
+  });
+
+  it("handles concurrent lobby joins without seat collisions", async () => {
+    const host = await createRoom();
+    const joins = await Promise.all([
+      request(`/api/rooms/${host.session.code}/join`, { method: "POST", body: JSON.stringify({ name: "Guest A" }) }),
+      request(`/api/rooms/${host.session.code}/join`, { method: "POST", body: JSON.stringify({ name: "Guest B" }) }),
+      request(`/api/rooms/${host.session.code}/join`, { method: "POST", body: JSON.stringify({ name: "Guest C" }) }),
+    ]);
+
+    expect(joins.map((j) => j.response.status)).toEqual([201, 201, 201]);
+    const roomState = await request(`/api/rooms/${host.session.code}`, {}, host.session.token);
+    expect(roomState.body.room?.players).toHaveLength(4);
+  });
+
+  it("does not leak secret answers in online flags, population, or rank questions", async () => {
+    // Population mode must omit population2024, population2023, worldRank, worldPercentage, growthRate
+    const popHost = await createRoom({ mode: "population", totalRounds: 1 });
+    const popStarted = await request(`/api/rooms/${popHost.session.code}/start`, { method: "POST" }, popHost.session.token);
+    const popQuestion = popStarted.body.room?.question as Record<string, unknown>;
+    expect(popQuestion.populationCountry).toBeUndefined();
+    expect(popQuestion.populationPrompt).toMatchObject({
+      country: expect.any(String),
+      area: expect.any(String),
+      density: expect.any(Number),
+    });
+    expect(popQuestion.populationPrompt).not.toHaveProperty("population2024");
+    expect(popQuestion.populationPrompt).not.toHaveProperty("worldRank");
+
+    // Rank mode must omit worldRank
+    const rankHost = await createRoom({ mode: "rank", totalRounds: 1 });
+    const rankStarted = await request(`/api/rooms/${rankHost.session.code}/start`, { method: "POST" }, rankHost.session.token);
+    const rankQuestion = rankStarted.body.room?.question as Record<string, unknown>;
+    expect(rankQuestion.populationCountry).toBeUndefined();
+    expect(rankQuestion.rankPrompt).toMatchObject({
+      country: expect.any(String),
+      population2024: expect.any(Number),
+    });
+    expect(rankQuestion.rankPrompt).not.toHaveProperty("worldRank");
+
+    // Flags mode must omit flagCountry (name/coords) and only expose flag emoji, choices, and hint
+    const flagHost = await createRoom({ mode: "flags", totalRounds: 1 });
+    const flagStarted = await request(`/api/rooms/${flagHost.session.code}/start`, { method: "POST" }, flagHost.session.token);
+    const flagQuestion = flagStarted.body.room?.question as Record<string, unknown>;
+    expect(flagQuestion.flagCountry).toBeUndefined();
+    expect(flagQuestion.flag).toEqual(expect.any(String));
+    expect(flagQuestion.hint).toEqual(expect.any(String));
+    expect(Array.isArray(flagQuestion.choices)).toBe(true);
+    expect(flagQuestion.choices).toHaveLength(4);
+
+    // Verify stored target in DB is indeed one of the 4 choices
+    const row = await env.DB
+      .prepare("SELECT question_json FROM rooms WHERE code = ?")
+      .bind(flagHost.session.code)
+      .first<{ question_json: string }>();
+    const stored = JSON.parse(row!.question_json) as { name: string };
+    expect(flagQuestion.choices).toContain(stored.name);
+  });
+
+  it("rejects oversized request bodies even without a content-length header", async () => {
+    const oversized = JSON.stringify({ name: "A".repeat(20_000), mode: "countries" });
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(oversized));
+        controller.close();
+      },
+    });
+    const response = await SELF.fetch("https://geostess.test/api/rooms", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: stream,
+      // @ts-expect-error duplex is required by fetch streams in workerd
+      duplex: "half",
+    });
+    expect(response.status).toBe(413);
   });
 });
