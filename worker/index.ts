@@ -1,5 +1,6 @@
 import { getLocations, type GameMode, type Location } from "../src/data/locations";
 import { countries, type Country } from "../src/data/countries";
+import { buildFlagChoices, buildFlagHint, getCountryFlag } from "../src/data/flags";
 import { populationData, type PopulationData } from "../src/data/population";
 import { filterCountriesByRegion, filterLocationsByRegion, getCountryRegion, type RegionId } from "../src/data/regions";
 import { calculateCityPoints, calculateCountryPoints, calculateDistance, isFuzzyCountryMatch } from "../src/lib/scoring";
@@ -203,9 +204,19 @@ async function readJson(request: Request): Promise<Record<string, unknown>> {
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > MAX_BODY_BYTES) throw new HttpError("Request is too large.", 413);
 
+  let rawText: string;
+  try {
+    rawText = await request.text();
+  } catch {
+    throw new HttpError("Invalid JSON body.", 400);
+  }
+  if (new TextEncoder().encode(rawText).byteLength > MAX_BODY_BYTES) {
+    throw new HttpError("Request is too large.", 413);
+  }
+
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(rawText);
   } catch {
     throw new HttpError("Invalid JSON body.", 400);
   }
@@ -320,15 +331,32 @@ function publicQuestion(room: RoomRow, question: StoredQuestion | null) {
       kind: "flag" as const,
       label: "Identify this flag",
       instruction: "Type the country name",
-      flagCountry: { name: question.name, lat: question.lat, lng: question.lng },
+      flag: getCountryFlag(question.name),
+      choices: buildFlagChoices(question.name),
+      hint: buildFlagHint(question.name),
     };
   }
-  if (question.kind === "population" || question.kind === "rank") {
+  if (question.kind === "population") {
     return {
-      kind: question.kind,
+      kind: "population" as const,
       label: question.country.country,
-      instruction: question.kind === "population" ? "Guess the 2024 population" : "Guess the global population rank",
-      populationCountry: question.country,
+      instruction: "Guess the 2024 population",
+      populationPrompt: {
+        country: question.country.country,
+        area: question.country.area,
+        density: question.country.density,
+      },
+    };
+  }
+  if (question.kind === "rank") {
+    return {
+      kind: "rank" as const,
+      label: question.country.country,
+      instruction: "Guess the global population rank",
+      rankPrompt: {
+        country: question.country.country,
+        population2024: question.country.population2024,
+      },
     };
   }
   const label =
@@ -450,24 +478,43 @@ async function joinRoom(code: string, request: Request, env: Env) {
 
   const body = await readJson(request);
   const name = sanitizeName(body.name);
-  const players = await loadPlayers(env.DB, code);
-  if (players.length >= ROOM_LIMIT) return apiError("This room is full.", 409);
 
   const now = Date.now();
   const playerId = crypto.randomUUID();
   const token = crypto.randomUUID();
-  const seat = players.length;
+  let inserted: { id: string } | null = null;
 
-  await env.DB.batch([
-    env.DB
-      .prepare(
-        "INSERT INTO players (id, room_code, token, name, seat, score, last_seen, created_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?)",
-      )
-      .bind(playerId, code, token, name, seat, now, now),
-    env.DB
-      .prepare("UPDATE rooms SET revision = revision + 1, updated_at = ? WHERE code = ? AND status = 'lobby'")
-      .bind(now, code),
-  ]);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      inserted = await env.DB
+        .prepare(
+          `INSERT INTO players (id, room_code, token, name, seat, score, last_seen, created_at)
+           SELECT ?, ?, ?, ?, COALESCE((SELECT MAX(seat) + 1 FROM players WHERE room_code = ?), 0), 0, ?, ?
+           WHERE EXISTS (SELECT 1 FROM rooms WHERE code = ? AND status = 'lobby')
+             AND (SELECT COUNT(*) FROM players WHERE room_code = ?) < ?
+           RETURNING id`,
+        )
+        .bind(playerId, code, token, name, code, now, now, code, code, ROOM_LIMIT)
+        .first<{ id: string }>();
+      break;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : "";
+      if (attempt < 4 && msg.includes("UNIQUE")) continue;
+      throw error;
+    }
+  }
+
+  if (!inserted) {
+    const latestRoom = await loadRoom(env.DB, code);
+    if (!latestRoom) return apiError("Room not found.", 404);
+    if (latestRoom.status !== "lobby") return apiError("This game has already started.", 409);
+    return apiError("This room is full.", 409);
+  }
+
+  await env.DB
+    .prepare("UPDATE rooms SET revision = revision + 1, updated_at = ? WHERE code = ? AND status = 'lobby'")
+    .bind(Date.now(), code)
+    .run();
 
   const updatedRoom = await loadRoom(env.DB, code);
   const player = await authenticatePlayer(env.DB, code, new Request(request.url, { headers: { "x-player-token": token } }));
@@ -629,31 +676,7 @@ async function finalizeSimultaneousRound(
   question: StoredQuestion,
   players: PlayerRow[],
 ) {
-  const guesses = await loadRoundGuesses(db, room.code, room.current_round);
   const playerMap = new Map(players.map((p) => [p.id, p]));
-  const playerResults = guesses.map((g) => {
-    const p = playerMap.get(g.player_id);
-    const parsed = JSON.parse(g.guess_json) as { lat?: number; lng?: number; clickedCountryId?: string; answer?: string; populationGuess?: number; rankGuess?: number };
-    return {
-      playerId: g.player_id,
-      playerName: p?.name ?? "Player",
-      points: g.points,
-      distance: g.distance ?? 0,
-      guessLat: parsed.lat ?? null,
-      guessLng: parsed.lng ?? null,
-      clickedCountryId: parsed.clickedCountryId ?? null,
-      guessText:
-        parsed.answer !== undefined
-          ? (parsed.answer || "(skipped)")
-          : parsed.populationGuess !== undefined
-            ? parsed.populationGuess.toLocaleString()
-            : parsed.rankGuess !== undefined
-              ? `#${parsed.rankGuess}`
-              : null,
-    };
-  });
-
-  const best = [...playerResults].sort((a, b) => b.points - a.points)[0] ?? null;
   const targetLat = question.kind === "map" || question.kind === "flag" ? question.lat : 0;
   const targetLng = question.kind === "map" || question.kind === "flag" ? question.lng : 0;
   const answer =
@@ -665,30 +688,86 @@ async function finalizeSimultaneousRound(
           ? `${question.country.country}: ${question.country.population2024.toLocaleString()}`
           : `${question.country.country}: #${question.country.worldRank}`;
 
-  const result = {
-    playerId: best?.playerId ?? "",
-    playerName: best?.playerName ?? "Everyone",
-    answer,
-    targetLat,
-    targetLng,
-    guessLat: best?.guessLat ?? targetLat,
-    guessLng: best?.guessLng ?? targetLng,
-    clickedCountryId: best?.clickedCountryId ?? null,
-    distance: best?.distance ?? 0,
-    points: best?.points ?? 0,
-    playerResults,
-  };
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const guesses = await loadRoundGuesses(db, room.code, room.current_round);
+    const guessCount = guesses.length;
+    const playerResults = guesses.map((g) => {
+      const p = playerMap.get(g.player_id);
+      const parsed = JSON.parse(g.guess_json) as { lat?: number; lng?: number; clickedCountryId?: string; answer?: string; populationGuess?: number; rankGuess?: number };
+      return {
+        playerId: g.player_id,
+        playerName: p?.name ?? "Player",
+        points: g.points,
+        distance: g.distance ?? 0,
+        guessLat: parsed.lat ?? null,
+        guessLng: parsed.lng ?? null,
+        clickedCountryId: parsed.clickedCountryId ?? null,
+        guessText:
+          parsed.answer !== undefined
+            ? (parsed.answer || "(skipped)")
+            : parsed.populationGuess !== undefined
+              ? parsed.populationGuess.toLocaleString()
+              : parsed.rankGuess !== undefined
+                ? `#${parsed.rankGuess}`
+                : null,
+      };
+    });
 
-  const now = Date.now();
-  const statements: D1PreparedStatement[] = guesses.map((g) =>
-    db.prepare("UPDATE players SET score = score + ? WHERE id = ? AND room_code = ?").bind(g.points, g.player_id, room.code),
-  );
-  statements.push(
-    db
-      .prepare("UPDATE rooms SET phase = 'result', result_json = ?, revision = revision + 1, updated_at = ? WHERE code = ? AND phase = 'question'")
-      .bind(JSON.stringify(result), now, room.code),
-  );
-  await db.batch(statements);
+    const best = [...playerResults].sort((a, b) => b.points - a.points)[0] ?? null;
+    const result = {
+      playerId: best?.playerId ?? "",
+      playerName: best?.playerName ?? "Everyone",
+      answer,
+      targetLat,
+      targetLng,
+      guessLat: best?.guessLat ?? targetLat,
+      guessLng: best?.guessLng ?? targetLng,
+      clickedCountryId: best?.clickedCountryId ?? null,
+      distance: best?.distance ?? 0,
+      points: best?.points ?? 0,
+      playerResults,
+    };
+
+    const now = Date.now();
+    const statements: D1PreparedStatement[] = guesses.map((g) =>
+      db
+        .prepare(
+          `UPDATE players
+           SET score = score + ?
+           WHERE id = ? AND room_code = ?
+             AND EXISTS (
+               SELECT 1 FROM rooms
+               WHERE code = ? AND status = 'playing' AND phase = 'question' AND current_round = ?
+             )
+             AND (SELECT COUNT(*) FROM round_guesses WHERE room_code = ? AND round_number = ?) = ?`,
+        )
+        .bind(g.points, g.player_id, room.code, room.code, room.current_round, room.code, room.current_round, guessCount),
+    );
+    statements.push(
+      db
+        .prepare(
+          `UPDATE rooms
+           SET phase = 'result', result_json = ?, revision = revision + 1, updated_at = ?
+           WHERE code = ? AND status = 'playing' AND phase = 'question' AND current_round = ?
+             AND (SELECT COUNT(*) FROM round_guesses WHERE room_code = ? AND round_number = ?) = ?`,
+        )
+        .bind(JSON.stringify(result), now, room.code, room.current_round, room.code, room.current_round, guessCount),
+    );
+
+    const batchResults = await db.batch(statements);
+    const roomUpdate = batchResults[batchResults.length - 1];
+    if ((roomUpdate?.meta?.changes ?? 0) > 0) return;
+
+    const latestRoom = await loadRoom(db, room.code);
+    if (
+      !latestRoom ||
+      latestRoom.status !== "playing" ||
+      latestRoom.phase !== "question" ||
+      latestRoom.current_round !== room.current_round
+    ) {
+      return;
+    }
+  }
 }
 
 async function submitGuess(code: string, request: Request, env: Env) {
@@ -710,19 +789,49 @@ async function submitGuess(code: string, request: Request, env: Env) {
     const now = Date.now();
     const inserted = await env.DB
       .prepare(
-        "INSERT INTO round_guesses (id, room_code, round_number, player_id, guess_json, points, distance, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(room_code, round_number, player_id) DO NOTHING RETURNING id",
+        `INSERT INTO round_guesses (id, room_code, round_number, player_id, guess_json, points, distance, created_at)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?
+         WHERE EXISTS (
+           SELECT 1 FROM rooms
+           WHERE code = ? AND status = 'playing' AND phase = 'question' AND current_round = ?
+         )
+         ON CONFLICT(room_code, round_number, player_id) DO NOTHING
+         RETURNING id`,
       )
-      .bind(crypto.randomUUID(), code, room.current_round, player.id, JSON.stringify(evaluated.guessPayload), evaluated.points, evaluated.distance, now)
+      .bind(
+        crypto.randomUUID(),
+        code,
+        room.current_round,
+        player.id,
+        JSON.stringify(evaluated.guessPayload),
+        evaluated.points,
+        evaluated.distance,
+        now,
+        code,
+        room.current_round,
+      )
       .first<{ id: string }>();
-    if (!inserted) return apiError("You already answered this round.", 409);
+
+    if (!inserted) {
+      const latestRoom = await loadRoom(env.DB, code);
+      if (
+        !latestRoom ||
+        latestRoom.status !== "playing" ||
+        latestRoom.phase !== "question" ||
+        latestRoom.current_round !== room.current_round
+      ) {
+        return apiError("This turn is not accepting guesses.", 409);
+      }
+      return apiError("You already answered this round.", 409);
+    }
 
     const guesses = await loadRoundGuesses(env.DB, code, room.current_round);
     if (guesses.length >= players.length) {
       await finalizeSimultaneousRound(env.DB, room, question, players);
     } else {
       await env.DB
-        .prepare("UPDATE rooms SET revision = revision + 1, updated_at = ? WHERE code = ?")
-        .bind(now, code)
+        .prepare("UPDATE rooms SET revision = revision + 1, updated_at = ? WHERE code = ? AND phase = 'question' AND current_round = ?")
+        .bind(now, code, room.current_round)
         .run();
     }
 

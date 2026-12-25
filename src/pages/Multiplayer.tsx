@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { MapView, type MultiGuessMarker } from "@/components/MapView";
 import { ScoreBoard } from "@/components/ScoreBoard";
-import { FlagGuess, getCountryFlag } from "@/components/FlagGuess";
+import { FlagGuess } from "@/components/FlagGuess";
 import { PopulationGuess } from "@/components/PopulationGuess";
 import { RankGuess } from "@/components/RankGuess";
 import { ThemeAndSoundControls } from "@/components/ThemeAndSoundControls";
@@ -634,25 +634,25 @@ export default function Multiplayer() {
         {error && <div role="alert" className="fixed inset-x-3 top-20 z-50 mx-auto max-w-md rounded-lg bg-destructive px-3 py-2 text-center text-sm font-semibold text-destructive-foreground shadow-lg">{error}</div>}
 
         {room.phase === "question" && room.you.isCurrentPlayer ? (
-          room.question.kind === "flag" && room.question.flagCountry ? (
+          room.question.kind === "flag" && room.question.flag && room.question.choices && room.question.hint ? (
             <FlagGuess
-              key={`mp-flag-${room.currentRound}-${room.revision}`}
-              country={room.question.flagCountry}
-              onGuess={() => {}}
+              key={`mp-flag-${room.currentRound}-${room.currentPlayerId ?? "sim"}-${room.questionStartedAt ?? 0}`}
+              prompt={{ flag: room.question.flag, choices: room.question.choices, hint: room.question.hint }}
+              disabled={pendingAction !== null}
               onSubmitDetail={(meta) => void sendGuess({ answer: meta.answer, usedHint: meta.usedHint, mode: meta.mode })}
             />
-          ) : room.question.kind === "population" && room.question.populationCountry ? (
+          ) : room.question.kind === "population" && room.question.populationPrompt ? (
             <PopulationGuess
-              key={`mp-pop-${room.currentRound}`}
-              country={room.question.populationCountry}
-              onGuess={() => {}}
+              key={`mp-pop-${room.currentRound}-${room.currentPlayerId ?? "sim"}-${room.questionStartedAt ?? 0}`}
+              prompt={room.question.populationPrompt}
+              disabled={pendingAction !== null}
               onSubmitValue={(populationGuess) => void sendGuess({ populationGuess })}
             />
-          ) : room.question.kind === "rank" && room.question.populationCountry ? (
+          ) : room.question.kind === "rank" && room.question.rankPrompt ? (
             <RankGuess
-              key={`mp-rank-${room.currentRound}`}
-              country={room.question.populationCountry}
-              onGuess={() => {}}
+              key={`mp-rank-${room.currentRound}-${room.currentPlayerId ?? "sim"}-${room.questionStartedAt ?? 0}`}
+              prompt={room.question.rankPrompt}
+              disabled={pendingAction !== null}
               onSubmitValue={(rankGuess) => void sendGuess({ rankGuess })}
             />
           ) : null
@@ -661,8 +661,8 @@ export default function Multiplayer() {
             <Card className="w-full max-w-lg space-y-5 p-6 text-center shadow-[var(--shadow-game)]">
               {room.phase === "question" ? (
                 <>
-                  {room.question.kind === "flag" && room.question.flagCountry && (
-                    <div className="text-7xl">{getCountryFlag(room.question.flagCountry.name)}</div>
+                  {room.question.kind === "flag" && room.question.flag && (
+                    <div className="text-7xl">{room.question.flag}</div>
                   )}
                   <h2 className="text-xl font-black">{waitingText}</h2>
                   {isSimultaneous && room.you.isHost && (
